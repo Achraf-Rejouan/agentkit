@@ -2,3 +2,126 @@ export { CANONICAL_MAX_DEPTH, CanonicalizationError, canonicalize } from './cano
 export type { CanonicalizationErrorCode } from './canonicalize.js';
 export { hash } from './hash.js';
 export type { Hash } from './hash.js';
+
+export {
+  eventKindSchema,
+  hashSchema,
+  jsonValueSchema,
+  nonNegativeIntegerSchema,
+  riskSchema,
+  safeIntegerSchema,
+  timestampSchema,
+  verdictSchema,
+} from './primitives.js';
+export type {
+  AgentId,
+  EventKind,
+  JsonValue,
+  Risk,
+  Verdict,
+} from './primitives.js';
+
+export {
+  decisionSchema,
+  degradedCauseSchema,
+  findingSchema,
+  normalizedEventSchema,
+  payloadRefSchema,
+} from './events.js';
+export type {
+  Decision,
+  DegradedCause,
+  Finding,
+  NormalizedEvent,
+  PayloadRef,
+} from './events.js';
+
+export { logRecordSchema } from './records.js';
+export type { LogRecord } from './records.js';
+
+export {
+  consistencySchema,
+  snapshotMetaSchema,
+  treeIdentitySchema,
+  treeSnapshotSchema,
+} from './snapshots.js';
+export type {
+  Consistency,
+  SnapshotMeta,
+  TreeIdentity,
+  TreeSnapshot,
+} from './snapshots.js';
+
+export {
+  checkEvidenceSchema,
+  execPartKeySchema,
+  execPartsSchema,
+  executionContextSchema,
+  gateItemSchema,
+  gateResultSchema,
+  integrityFailureSchema,
+  policyFailureSchema,
+  qualityFailureSchema,
+  requirementSchema,
+  reuseVerdictSchema,
+} from './execution.js';
+export type {
+  CheckEvidence,
+  ExecParts,
+  ExecutionContext,
+  GateResult,
+  IntegrityFailure,
+  PolicyFailure,
+  QualityFailure,
+  Requirement,
+  ReuseVerdict,
+} from './execution.js';
+
+export { trustDecisionSchema, trustRecordSchema, trustSubjectSchema } from './trust.js';
+export type { TrustDecision, TrustRecord, TrustSubject } from './trust.js';
+
+export {
+  adapterCapabilitiesSchema,
+  adapterFallbackSchema,
+  classResolutionSchema,
+  confidenceSchema,
+  effectSchema,
+  enforcementPlanSchema,
+  enforcementPointSchema,
+  eventClassSchema,
+  eventSupportSchema,
+  fallbackDecisionSchema,
+  fallbackEventSchema,
+  parseResultSchema,
+  plannedIntentSchema,
+  strengthSchema,
+  toolPeekSchema,
+} from './adapters.js';
+export type {
+  AdapterCapabilities,
+  AdapterFallback,
+  ClassResolution,
+  Confidence,
+  Effect,
+  EnforcementPlan,
+  EnforcementPoint,
+  EventClass,
+  EventSupport,
+  FallbackDecision,
+  FallbackEvent,
+  ParseResult,
+  PlannedIntent,
+  Strength,
+  ToolPeek,
+} from './adapters.js';
+
+export {
+  checkSchema,
+  completionRequirementSchema,
+  configSchema,
+} from './config.js';
+export type {
+  AgentkitConfig,
+  CheckConfig,
+  CompletionRequirement,
+} from './config.js';

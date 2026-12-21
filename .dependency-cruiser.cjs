@@ -12,6 +12,7 @@ module.exports = {
         pathNot: [
           '^src/schema/',
           '^node_modules/zod(?:/|$)',
+          '^node_modules/\\.pnpm/[^/]+/node_modules/zod(?:/|$)',
           '^(?:node:)?crypto$',
         ],
       },
