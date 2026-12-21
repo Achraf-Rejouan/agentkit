@@ -12,7 +12,7 @@ module.exports = {
         pathNot: [
           '^src/schema/',
           '^node_modules/zod(?:/|$)',
-          '^node:?crypto$',
+          '^(?:node:)?crypto$',
         ],
       },
     },
@@ -21,7 +21,7 @@ module.exports = {
       comment: 'M0 decision: only src/schema/hash.ts may import node:crypto',
       severity: 'error',
       from: { path: '^src/schema/', pathNot: '^src/schema/hash\\.ts$' },
-      to: { path: '^node:?crypto$' },
+      to: { path: '^(?:node:)?crypto$' },
     },
     {
       name: 'store-may-import-only-schema-and-store',
