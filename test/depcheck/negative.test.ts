@@ -9,15 +9,43 @@ const depcruiseBin = fileURLToPath(
 );
 const configPath = `${projectRoot}/.dependency-cruiser.cjs`;
 
+function runFixture(root: string) {
+  return spawnSync(
+    process.execPath,
+    [depcruiseBin, 'src', '--config', configPath],
+    { cwd: root, encoding: 'utf8' },
+  );
+}
+
 describe('dependency-cruiser negative fixture', () => {
   it('fails on the named verify/guard boundary rule', () => {
-    const result = spawnSync(
-      process.execPath,
-      [depcruiseBin, 'src', '--config', configPath],
-      { cwd: fixtureRoot, encoding: 'utf8' },
-    );
+    const result = runFixture(fixtureRoot);
 
     expect(result.status).toBe(1);
     expect(`${result.stdout}${result.stderr}`).toContain('verify-must-not-import-guard');
+  });
+
+  it('fails on the named schema allowlist rule', () => {
+    const schemaFixtureRoot = fileURLToPath(
+      new URL('../fixtures/depcheck-schema-import', import.meta.url),
+    );
+    const result = runFixture(schemaFixtureRoot);
+
+    expect(result.status).toBe(1);
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      'schema-may-import-only-schema-zod-and-crypto',
+    );
+  });
+
+  it('fails on the named crypto restriction rule outside hash.ts', () => {
+    const cryptoFixtureRoot = fileURLToPath(
+      new URL('../fixtures/depcheck-crypto-boundary', import.meta.url),
+    );
+    const result = runFixture(cryptoFixtureRoot);
+
+    expect(result.status).toBe(1);
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      'crypto-may-import-only-from-hash',
+    );
   });
 });
