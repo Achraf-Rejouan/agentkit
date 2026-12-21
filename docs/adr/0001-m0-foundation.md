@@ -23,6 +23,13 @@ M1 or later behavior.
 - pnpm is pinned through `packageManager` to `12.30.1`; `.npmrc` sets
   `save-exact=true`; `pnpm-lock.yaml` is committed; CI installs with
   `--frozen-lockfile`.
+- pnpm's built-in `minimumReleaseAge` default of 1440 minutes (24 hours) remains
+  in effect, with no release-age exclusions. The unapproved `vite@8.4.5`
+  exemption was removed on 2026-12-21; while 8.4.5 remained locked,
+  `pnpm install --frozen-lockfile` failed with
+  `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` because 8.4.5 was published at
+  `2026-12-21T08:26:27.367Z`. `pnpm-workspace.yaml` was removed because it
+  contained only that exclusion.
 
 ### Dependencies
 
@@ -35,8 +42,11 @@ Only M0 dependencies are installed, at exact versions:
   `typescript >=4.8.4 <6.1.0`.
 - `@types/node@26.6.12`: Node.js type declarations for `node:crypto` and tests.
 - `vitest@5.1.2`: test runner (§15).
-- `vite@8.4.5`: required non-optional peer of `vitest@5.1.2` for test module
-  transformation.
+- `vite@8.4.4`: required non-optional peer of `vitest@5.1.2`
+  (`^6.4.0 || ^7.0.0 || ^8.0.0`) for test module transformation. It is the
+  newest version satisfying that peer range and older than pnpm's 1440-minute
+  release-age cutoff (published `2026-12-15T11:32:38.322Z`); no release-age
+  exemption is required.
 - `eslint@10.17.0` and `typescript-eslint@8.76.0`: strict lint gate (§15.3).
 - `dependency-cruiser@18.9.1`: mechanical enforcement of layer boundaries
   (§4.2, §15.3).
