@@ -1,8 +1,12 @@
-import { z } from 'zod';
 import { canonicalize } from '../schema/canonicalize.js';
 import { hash, type Hash } from '../schema/hash.js';
-import { hashSchema, jsonValueSchema, safeIntegerSchema } from '../schema/primitives.js';
-import { logRecordSchema, type LogRecord } from '../schema/records.js';
+import {
+  KNOWN_RECORD_TYPES,
+  logRecordSchema,
+  validateRecordTypeData,
+  type LogRecord,
+} from '../schema/records.js';
+export { KNOWN_RECORD_TYPES, validateRecordTypeData };
 
 export type ParsedLineFailure = 'bad-schema' | 'bad-hash';
 export type ParsedLogLine =
@@ -10,62 +14,6 @@ export type ParsedLogLine =
   | { ok: false; reason: ParsedLineFailure };
 
 export type RecordType = LogRecord['type'];
-
-const nonNegInt = z.number().refine((v) => Number.isSafeInteger(v) && v >= 0);
-const hashOrGenesis = z.union([hashSchema, z.literal('genesis')]);
-
-const recordDataSchemas: Record<string, z.ZodType> = {
-  'stream.open': jsonValueSchema,
-  'stream.continued': z.strictObject({
-    previous: z.strictObject({
-      file: z.string(),
-      lastTrustedSeq: safeIntegerSchema,
-      lastTrustedHead: hashOrGenesis,
-      reason: z.string(),
-    }),
-  }),
-  'log.recovered': z.strictObject({
-    discardedBytes: nonNegInt,
-    lastValidSeq: safeIntegerSchema,
-    cause: z.enum(['torn-tail', 'nul-tail']),
-  }),
-  'lock.stolen': z.strictObject({
-    reason: z.enum(['owner-dead', 'pid-reused', 'forced']),
-    ownerAgeMs: nonNegInt.optional(),
-  }),
-  event: jsonValueSchema,
-  decision: jsonValueSchema,
-  'check.result': jsonValueSchema,
-  'gate.result': jsonValueSchema,
-  'stream.end': jsonValueSchema,
-  checkpoint: z.strictObject({
-    stream: z.string(),
-    seq: nonNegInt,
-    head: hashSchema,
-  }),
-  'stream.quarantined': z.strictObject({
-    stream: z.string(),
-    file: z.string(),
-    lastTrustedSeq: safeIntegerSchema,
-    lastTrustedHead: hashOrGenesis,
-    reason: z.string(),
-    forkSeq: nonNegInt.optional(),
-    branchHeads: z.tuple([hashSchema, hashSchema]).optional(),
-    replacement: z.string(),
-  }),
-  'stream.pruned': jsonValueSchema,
-  'trust.record': jsonValueSchema,
-};
-
-export const KNOWN_RECORD_TYPES = Object.keys(recordDataSchemas);
-
-export function validateRecordTypeData(type: string, data: unknown): boolean {
-  const schema = recordDataSchemas[type];
-  if (schema === undefined) {
-    return false;
-  }
-  return schema.safeParse(data).success;
-}
 
 export interface RecordInput {
   stream: string;

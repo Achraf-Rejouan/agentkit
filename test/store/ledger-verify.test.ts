@@ -320,7 +320,7 @@ describe('verifyStream chain and checkpoint verification (spec §6.8, §15.2)', 
       type: 'event',
       data: { n: 2, branch: 'b' },
     });
-    const file = writeStream(fx, 'forked', [...branchA, branchB1, branchB2]);
+    writeStream(fx, 'forked', [...branchA, branchB1, branchB2]);
     const forkOffset = serializeRecords(branchA).length;
     const result = verifyStream(fx.layout, fx.repoId, 'forked', { skipCache: true });
     expect(result.state).toBe('corrupt');
