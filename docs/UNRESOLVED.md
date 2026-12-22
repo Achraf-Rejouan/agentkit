@@ -57,7 +57,7 @@ follow-ups are non-blocking unless stated.
 - **Sources:** `MASTER_IMPLEMENTATION_PROMPT.md` R8; `PROJECT_SPEC.md` §15, §16.
 - **Classification:** Implementation detail, approved.
 - **Status:** Closed for M0.
-- **Decision:** Add `vite@8.4.5` as an explicit exact devDependency because `vitest@5.1.2` declares a non-optional peer; record the one-line justification in ADR-0001.
+- **Decision:** Add `vite@8.4.4` as an explicit exact devDependency because `vitest@5.1.2` declares a non-optional peer; record the one-line justification in ADR-0001.
 
 ## M0-09 — `depcheck` script name
 
