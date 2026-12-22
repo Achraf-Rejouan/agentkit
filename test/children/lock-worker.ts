@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import {
   closeSync,
   existsSync,
@@ -158,7 +159,33 @@ runChild(async () => {
         handle = await acquireLock(base, ctx);
       } catch (error) {
         if (error instanceof LockAcquisitionError) {
-          throw new Error(`stress acquire failed: ${error.failure}: ${error.message}`);
+          let diagnostic = '';
+          if (error.failure === 'lock-ambiguous' || error.failure === 'lock-held-foreign') {
+            try {
+              const raw = readFileSync(path.join(`${base}.lock`, 'owner.json'), 'utf8');
+              const parsed = JSON.parse(raw) as { pid?: number; host?: string; identity?: unknown; createdAt?: string };
+              const ownerPid = parsed.pid;
+              const ps = ownerPid === undefined
+                ? null
+                : spawnSync('ps', ['-o', 'lstart=', '-p', String(ownerPid)], {
+                    encoding: 'utf8',
+                    env: { ...process.env, LC_ALL: 'C' },
+                  });
+              diagnostic = ` diagnostic=${JSON.stringify({
+                owner: parsed,
+                self: baseReaders.self(),
+                ownIdentity: baseReaders.ownIdentity(),
+                writeIdentity: ownerPid === undefined ? null : baseReaders.readIdentity(ownerPid),
+                kill0: ownerPid === undefined ? null : baseReaders.kill0(ownerPid),
+                psStatus: ps?.status,
+                psStdout: ps?.stdout,
+                psStderr: ps?.stderr,
+              })}`;
+            } catch (diagError) {
+              diagnostic = ` diagnostic-error=${String(diagError)}`;
+            }
+          }
+          throw new Error(`stress acquire failed: ${error.failure}: ${error.message}${diagnostic}`);
         }
         throw error;
       }
