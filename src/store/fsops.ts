@@ -102,24 +102,25 @@ export class TracingFsOps implements FsOps {
     return this.base.stat(path);
   }
   mkdir(path: string, mode?: number): void {
-    this.record('mkdir', [path], mode === undefined ? undefined : { mode });
     this.base.mkdir(path, mode);
+    this.record('mkdir', [path], mode === undefined ? undefined : { mode });
   }
   rename(oldPath: string, newPath: string): void {
-    this.record('rename', [oldPath, newPath]);
     this.base.rename(oldPath, newPath);
+    this.record('rename', [oldPath, newPath]);
   }
   rm(path: string, options?: { recursive?: boolean; force?: boolean }): void {
-    this.record('rm', [path], options?.recursive === true ? { recursive: true } : undefined);
     this.base.rm(path, options);
+    this.record('rm', [path], options?.recursive === true ? { recursive: true } : undefined);
   }
   removeFile(path: string): void {
-    this.record('removeFile', [path]);
     this.base.removeFile(path);
+    this.record('removeFile', [path]);
   }
   open(path: string, flags: string | number, mode?: number): number {
+    const fd = this.base.open(path, flags, mode);
     this.record('open', [path], { flags: typeof flags === 'string' ? flags : Number(flags) });
-    return this.base.open(path, flags, mode);
+    return fd;
   }
   close(fd: number): void {
     this.base.close(fd);
@@ -128,15 +129,16 @@ export class TracingFsOps implements FsOps {
     return this.base.read(fd, buffer, offset, length, position);
   }
   write(fd: number, buffer: Buffer, offset: number, length: number, position: number | null): number {
-    this.record('write', [`fd:${fd}`], { length });
-    return this.base.write(fd, buffer, offset, length, position);
+    const written = this.base.write(fd, buffer, offset, length, position);
+    this.record('write', [`fd:${fd}`], { length: written });
+    return written;
   }
   fstat(fd: number): BigIntStats {
     return this.base.fstat(fd);
   }
   ftruncate(fd: number, length: number): void {
-    this.record('ftruncate', [`fd:${fd}`], { length });
     this.base.ftruncate(fd, length);
+    this.record('ftruncate', [`fd:${fd}`], { length });
   }
   fsync(fd: number): void {
     this.base.fsync(fd);
@@ -148,15 +150,15 @@ export class TracingFsOps implements FsOps {
     return this.base.readFile(path);
   }
   writeFile(path: string, data: Buffer | string, mode?: number): void {
-    this.record('writeFile', [path], { bytes: data.length });
     this.base.writeFile(path, data, mode);
+    this.record('writeFile', [path], { bytes: data.length });
   }
   exists(path: string): boolean {
     return this.base.exists(path);
   }
   chmod(path: string, mode: number): void {
-    this.record('chmod', [path], { mode });
     this.base.chmod(path, mode);
+    this.record('chmod', [path], { mode });
   }
 }
 
