@@ -25,11 +25,28 @@ module.exports = {
       to: { path: '^(?:node:)?crypto$' },
     },
     {
-      name: 'store-may-import-only-schema-and-store',
-      comment: 'spec §4.2: store may import schema (and its own modules)',
+      name: 'crypto-may-import-only-from-hash',
+      comment: 'M0 decision: only src/schema/hash.ts may import node:crypto',
+      severity: 'error',
+      from: { path: '^src/', pathNot: '^src/schema/hash\\.ts$' },
+      to: { path: '^(?:node:)?crypto$' },
+    },
+    {
+      name: 'store-may-import-only-schema-store-and-node-builtins',
+      comment: 'spec §4.2 and M1 D1: store may import schema, store and Node built-ins (never crypto)',
       severity: 'error',
       from: { path: '^src/store/' },
-      to: { path: '^src/(adapters|pipeline|modules|cli|hook)/' },
+      to: {
+        pathNot: ['^src/schema/', '^src/store/'],
+        dependencyTypesNot: ['core'],
+      },
+    },
+    {
+      name: 'store-must-not-import-crypto',
+      comment: 'M1 D1: node:crypto lives only in src/schema/hash.ts',
+      severity: 'error',
+      from: { path: '^src/store/' },
+      to: { path: '^(?:node:)?crypto$' },
     },
     {
       name: 'adapters-may-import-only-schema-and-adapters',

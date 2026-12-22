@@ -48,4 +48,20 @@ describe('dependency-cruiser negative fixture', () => {
       'crypto-may-import-only-from-hash',
     );
   });
+
+  it('fails when store imports node:crypto', () => {
+    const root = fileURLToPath(new URL('../fixtures/depcheck-store-crypto', import.meta.url));
+    const result = runFixture(root);
+    expect(result.status).not.toBe(0);
+    expect(`${result.stdout}${result.stderr}`).toContain('store-must-not-import-crypto');
+  });
+
+  it('fails when store imports pipeline', () => {
+    const root = fileURLToPath(new URL('../fixtures/depcheck-store-pipeline', import.meta.url));
+    const result = runFixture(root);
+    expect(result.status).toBe(1);
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      'store-may-import-only-schema-store-and-node-builtins',
+    );
+  });
 });

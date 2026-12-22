@@ -1,7 +1,15 @@
 export { CANONICAL_MAX_DEPTH, CanonicalizationError, canonicalize } from './canonicalize.js';
 export type { CanonicalizationErrorCode } from './canonicalize.js';
-export { hash } from './hash.js';
-export type { Hash } from './hash.js';
+export {
+  createSha256Hasher,
+  hash,
+  hashBytesHex,
+  randomBytes,
+  randomHex,
+  sha256Bytes,
+  sha256Hex,
+} from './hash.js';
+export type { Hash, Sha256Hasher } from './hash.js';
 
 export {
   eventKindSchema,
