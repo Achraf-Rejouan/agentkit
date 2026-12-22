@@ -142,6 +142,10 @@ cache verification, repair/prune, and tree snapshots.
     release R1 bypass, probe bypass, post-write size bypass, two-lock bypass,
     age-based steal injection) were each caught by the corresponding test and
     reverted.
+  - macOS CI verification (`51045878896`, `7825dc0`): Ubuntu + macOS green.
+    T-LOCK-9 raises child lock timeouts to 8 s and races every awaited hook
+    against child settlement so failures report the pause point and worker
+    outcome instead of only a hook timeout.
   - macOS CI stress finding (E5): under 8 contending workers a contender can
     snapshot a live owner, observe `kill(pid, 0) = exists`, and then the owner
     exits normally after releasing its lock before the `ps` identity read. Per
