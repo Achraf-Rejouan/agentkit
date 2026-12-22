@@ -10,11 +10,15 @@ export function hash(value: unknown): Hash {
 
 export interface Sha256Hasher {
   update(chunk: Uint8Array | string): Sha256Hasher;
+  copy(): Sha256Hasher;
   digest(): Hash;
 }
 
 export function createSha256Hasher(): Sha256Hasher {
-  const inner = createHash('sha256');
+  return wrapHasher(createHash('sha256'));
+}
+
+function wrapHasher(inner: ReturnType<typeof createHash>): Sha256Hasher {
   let finalized = false;
   const hasher: Sha256Hasher = {
     update(chunk) {
@@ -27,6 +31,12 @@ export function createSha256Hasher(): Sha256Hasher {
         inner.update(chunk);
       }
       return hasher;
+    },
+    copy() {
+      if (finalized) {
+        throw new Error('sha256 hasher already finalized');
+      }
+      return wrapHasher(inner.copy());
     },
     digest() {
       if (finalized) {
