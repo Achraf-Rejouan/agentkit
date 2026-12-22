@@ -63,11 +63,19 @@ describe('lock stress (spec §15.2 supplementary, 8 processes, seeded random kil
       workers.map(async ({ idx, handle }) => {
         const killIteration = killAt.get(idx);
         for (let iteration = 0; iteration < iterations; iteration += 1) {
-          const idle = (await handle.waitForHook('idle', 20_000)) as {
-            iteration: number;
-            pid: number;
-          };
-          expect(idle.iteration).toBe(iteration);
+          const idlePromise = handle.waitForHook('idle', 15_000);
+          idlePromise.catch(() => undefined);
+          const outcome = await Promise.race([
+            idlePromise.then((value) => ({ kind: 'idle' as const, value })),
+            handle.result.then((value) => ({ kind: 'result' as const, value })),
+          ]);
+          if (outcome.kind === 'result') {
+            throw new Error(
+              `stress worker ${idx} exited before idle at iteration ${iteration}: ${JSON.stringify(outcome.value)}`,
+            );
+          }
+          const idle = outcome.value as { iteration: number; pid: number };
+          expect(idle.iteration, `worker ${idx} iteration`).toBe(iteration);
           if (killIteration === iteration) {
             handle.kill('SIGKILL');
             await handle.waitForExit();
