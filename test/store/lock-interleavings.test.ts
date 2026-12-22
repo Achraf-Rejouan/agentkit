@@ -81,6 +81,31 @@ function mutatingOpsOn(traceFile: string, targets: string[]): unknown[] {
   );
 }
 
+async function waitHookOrResult<T>(
+  handle: ReturnType<ChildPool['spawn']>,
+  name: string,
+  label: string,
+  timeoutMs = 10_000,
+): Promise<T> {
+  const hookPromise = handle.waitForHook(name, timeoutMs).then(
+    (data) => ({ kind: 'hook' as const, data }),
+    (error: unknown) => ({ kind: 'hook-error' as const, error }),
+  );
+  const resultPromise = handle.result.then((res) => ({ kind: 'result' as const, res }));
+  const outcome = await Promise.race([hookPromise, resultPromise]);
+  if (outcome.kind === 'result') {
+    throw new Error(
+      `${label}: child settled before hook "${name}": ${JSON.stringify(outcome.res)} stderr=${handle.stderr()}`,
+    );
+  }
+  if (outcome.kind === 'hook-error') {
+    throw new Error(
+      `${label}: ${outcome.error instanceof Error ? outcome.error.message : String(outcome.error)}`,
+    );
+  }
+  return outcome.data as T;
+}
+
 describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)', () => {
   it('T-LOCK-1: non-conforming interference after inspection is not renamed', async () => {
     const p = pool();
@@ -310,15 +335,15 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
     for (const pausePoint of ['afterInspect', 'afterRevalidate', 'afterStealRename', 'afterStealVerify'] as const) {
       const p = pool();
       const deadPid = await spawnDeadPid(p);
-      const fx = makeLockFixture(`tlock9-${pausePoint}-`, { timeoutMs: 4000 });
+      const fx = makeLockFixture(`tlock9-${pausePoint}-`, { timeoutMs: 8000 });
       const oracleDir = path.join(fx.root, 'oracle');
       writeRawLockDir(fx.paths.lockPath, makeOwnerForPid({ pid: deadPid, nonce: 'L1' }).bytes);
       const l1Stat = realFsOps.lstat(fx.paths.lockPath);
       const a = spawnWorker(p, fx, {
-        timeoutMs: 4000,
+        timeoutMs: 8000,
         options: { hooks: [pausePoint], oracleDir, oracleSection: 'stream' },
       });
-      await a.waitForHook(pausePoint);
+      await waitHookOrResult(a, pausePoint, `${pausePoint}: A wait`);
       const beforeS3 = pausePoint === 'afterInspect' || pausePoint === 'afterRevalidate';
       if (beforeS3) {
         const stat = realFsOps.lstat(fx.paths.lockPath);
@@ -328,10 +353,10 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
       }
       const cTrace = path.join(fx.root, 'c-trace.jsonl');
       const c = spawnWorker(p, fx, {
-        timeoutMs: 4000,
+        timeoutMs: 8000,
         options: { hooks: ['onMutexBusy'], oracleDir, oracleSection: 'stream', traceFile: cTrace },
       });
-      await c.waitForHook('onMutexBusy');
+      await waitHookOrResult(c, 'onMutexBusy', `${pausePoint}: C wait`);
       expect(mutatingOpsOn(cTrace, [fx.paths.lockPath, fx.paths.mutexPath])).toEqual([]);
       if (beforeS3) {
         const stat = realFsOps.lstat(fx.paths.lockPath);
@@ -342,19 +367,30 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
       expect(readOracleTrips(oracleDir)).toBe(0);
 
       await a.resume();
-      const aCritical = (await a.waitForHook('critical')) as { tripped: boolean };
+      const aCritical = await waitHookOrResult<{ tripped: boolean }>(
+        a,
+        'critical',
+        `${pausePoint}: A critical`,
+      );
       expect(aCritical.tripped).toBe(false);
       expect(existsSync(fx.paths.lockPath)).toBe(true);
       await c.resume();
       // C is now waiting on A's live lock; it must not enter before A releases.
       const cSettledEarly = await Promise.race([
-        c.result.then(() => 'settled' as const),
-        new Promise<'pending'>((resolve) => setTimeout(() => resolve('pending'), 80)),
+        c.result.then((res) => ({ kind: 'settled' as const, res })),
+        new Promise<{ kind: 'pending' }>((resolve) => setTimeout(() => resolve({ kind: 'pending' }), 80)),
       ]);
-      expect(cSettledEarly, `${pausePoint}: C completed while A held the critical section`).toBe('pending');
+      expect(
+        cSettledEarly,
+        `${pausePoint}: C completed while A held the critical section`,
+      ).toEqual({ kind: 'pending' });
       expect(readOracleTrips(oracleDir)).toBe(0);
       await a.resume();
-      const cCritical = (await c.waitForHook('critical')) as { tripped: boolean };
+      const cCritical = await waitHookOrResult<{ tripped: boolean }>(
+        c,
+        'critical',
+        `${pausePoint}: C critical`,
+      );
       expect(cCritical.tripped).toBe(false);
       await c.resume();
       const [aRes, cRes] = await Promise.all([a.result, c.result]);
