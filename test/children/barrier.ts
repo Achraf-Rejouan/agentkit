@@ -66,3 +66,11 @@ export function runChild(fn: () => Promise<unknown> | unknown): void {
     .then((value) => sendResult(value))
     .catch((error: unknown) => sendError(error));
 }
+
+export function barrierPointNotify(name: string, data?: unknown): void {
+  const message: HookMessage = { type: 'hook', name };
+  if (data !== undefined) {
+    message.data = data;
+  }
+  process.send?.(message);
+}
