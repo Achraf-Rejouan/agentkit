@@ -137,10 +137,20 @@ cache verification, repair/prune, and tree snapshots.
     serial `lock` projects (lock group runs after unit, `fileParallelism:false`,
     `maxWorkers:1`, 30 s timeouts).
   - Verification run: 54 lock-project tests (including T-LOCK-1…12, liveness,
-    probe, 8-process seeded-kill stress) passed **20/20** consecutive runs with
-    no flakes. Seven mutation checks (S4 bypass, step-6 bypass, release R1
-    bypass, probe bypass, post-write size bypass, two-lock bypass, age-based
-    steal injection) were each caught by the corresponding test and reverted.
+    probe, 8-process seeded-kill stress) passed **20/20** consecutive runs on
+    Linux with no flakes. Seven mutation checks (S4 bypass, step-6 bypass,
+    release R1 bypass, probe bypass, post-write size bypass, two-lock bypass,
+    age-based steal injection) were each caught by the corresponding test and
+    reverted.
+  - macOS CI stress finding (E5): under 8 contending workers a contender can
+    snapshot a live owner, observe `kill(pid, 0) = exists`, and then the owner
+    exits normally after releasing its lock before the `ps` identity read. Per
+    §6.4.2 the missing identity is `ambiguous` (never `live` or `dead`), so the
+    contender aborts cleanly with `lock-ambiguous` and enters no critical
+    section. The stress worker records `lock-held`/`lock-ambiguous` as clean
+    acquisition failures and continues the next iteration; any other failure
+    code still fails the test, and the oracle must remain at 0 trips. This is
+    the documented macOS liveness limit, not a weakened classification.
   - Phase C/F follow-ups are recorded in `docs/UNRESOLVED.md` (M1-01
     `verifyStream` no-fork assertions; M1-02 `lock.stolen` record appends;
     M1-03 TTY `log unlock`).

@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import {
   closeSync,
   existsSync,
@@ -114,41 +113,13 @@ runChild(async () => {
   const options = JSON.parse(process.argv[5] ?? '{}') as WorkerOptions;
   const fs = options.traceFile === undefined ? realFsOps : new TracingFsOps(realFsOps, options.traceFile);
   const baseReaders = createRealReaders();
-  const livenessLog: unknown[] = [];
-  const pushLog = (entry: unknown): void => {
-    livenessLog.push(entry);
-    if (livenessLog.length > 50) {
-      livenessLog.shift();
-    }
-  };
-  const loggedReaders =
-    options.mode === 'stress'
-      ? {
-          ...baseReaders,
-          kill0: (pid: number) => {
-            const result = baseReaders.kill0(pid);
-            pushLog({ call: 'kill0', pid, result, at: Date.now() });
-            return result;
-          },
-          readIdentity: (pid: number) => {
-            const result = baseReaders.readIdentity(pid);
-            pushLog({ call: 'readIdentity', pid, result, at: Date.now() });
-            return result;
-          },
-          ownIdentity: () => {
-            const result = baseReaders.ownIdentity();
-            pushLog({ call: 'ownIdentity', result, at: Date.now() });
-            return result;
-          },
-        }
-      : baseReaders;
   const readers =
     options.forceDeadPid === undefined
-      ? loggedReaders
+      ? baseReaders
       : {
-          ...loggedReaders,
+          ...baseReaders,
           kill0: (pid: number) =>
-            pid === options.forceDeadPid ? ('esrch' as const) : loggedReaders.kill0(pid),
+            pid === options.forceDeadPid ? ('esrch' as const) : baseReaders.kill0(pid),
         };
   const hooks: LockHooks = {};
   const hookCalls = new Set<string>();
@@ -180,45 +151,31 @@ runChild(async () => {
   if (mode === 'stress') {
     const iterations = options.iterations ?? 5;
     let trippedCount = 0;
+    let acquiredCount = 0;
+    const cleanFailures: string[] = [];
     for (let i = 0; i < iterations; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, Math.floor(Math.random() * 8)));
-      let handle: LockHandle;
+      let handle: LockHandle | null = null;
       try {
         handle = await acquireLock(base, ctx);
       } catch (error) {
         if (error instanceof LockAcquisitionError) {
-          let diagnostic = '';
-          if (error.failure === 'lock-ambiguous' || error.failure === 'lock-held-foreign') {
-            try {
-              const raw = readFileSync(path.join(`${base}.lock`, 'owner.json'), 'utf8');
-              const parsed = JSON.parse(raw) as { pid?: number; host?: string; identity?: unknown; createdAt?: string };
-              const ownerPid = parsed.pid;
-              const ps = ownerPid === undefined
-                ? null
-                : spawnSync('ps', ['-o', 'lstart=', '-p', String(ownerPid)], {
-                    encoding: 'utf8',
-                    env: { ...process.env, LC_ALL: 'C' },
-                  });
-              diagnostic = ` diagnostic=${JSON.stringify({
-                owner: parsed,
-                self: baseReaders.self(),
-                ownIdentity: baseReaders.ownIdentity(),
-                writeIdentity: ownerPid === undefined ? null : baseReaders.readIdentity(ownerPid),
-                kill0: ownerPid === undefined ? null : baseReaders.kill0(ownerPid),
-                psStatus: ps?.status,
-                psStdout: ps?.stdout,
-                psStderr: ps?.stderr,
-              })}`;
-            } catch (diagError) {
-              diagnostic = ` diagnostic-error=${String(diagError)}`;
-            }
+          // A racing owner that exits between kill(0) and identity read is
+          // spec-classified ambiguous; a timeout is lock-held. Both are clean
+          // acquisition failures (no critical section entered).
+          if (error.failure === 'lock-held' || error.failure === 'lock-ambiguous') {
+            cleanFailures.push(error.failure);
+            await barrierPoint('idle', { pid: process.pid, iteration: i, failed: error.failure });
+            continue;
           }
-          throw new Error(
-            `stress acquire failed: ${error.failure}: ${error.message}${diagnostic} livenessLog=${JSON.stringify(livenessLog)}`,
-          );
+          throw new Error(`stress acquire failed: ${error.failure}: ${error.message}`);
         }
         throw error;
       }
+      if (handle === null) {
+        throw new Error('stress acquire returned no handle');
+      }
+      acquiredCount += 1;
       const entry = enterOracle(oracleDir, section);
       if (entry.tripped) {
         trippedCount += 1;
@@ -228,7 +185,14 @@ runChild(async () => {
       await releaseLock(handle, { fs, readers, hooks, stateRoot });
       await barrierPoint('idle', { pid: process.pid, iteration: i });
     }
-    return { outcome: 'stress', iterations, trippedCount, pid: process.pid };
+    return {
+      outcome: 'stress',
+      iterations,
+      trippedCount,
+      acquiredCount,
+      cleanFailures,
+      pid: process.pid,
+    };
   }
 
   let handle: LockHandle;

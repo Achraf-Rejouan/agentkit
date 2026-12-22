@@ -116,6 +116,8 @@ export interface WorkerResult {
   tripped?: boolean;
   iterations?: number;
   trippedCount?: number;
+  acquiredCount?: number;
+  cleanFailures?: string[];
 }
 
 export function lockWorkerResult(value: unknown): WorkerResult {

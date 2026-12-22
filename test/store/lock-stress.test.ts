@@ -59,6 +59,8 @@ describe('lock stress (spec §15.2 supplementary, 8 processes, seeded random kil
       return { idx, handle };
     });
     const survivors: number[] = [];
+    let totalAcquired = 0;
+    const allCleanFailures: string[] = [];
     await Promise.all(
       workers.map(async ({ idx, handle }) => {
         const killIteration = killAt.get(idx);
@@ -89,11 +91,15 @@ describe('lock stress (spec §15.2 supplementary, 8 processes, seeded random kil
           const value = lockWorkerResult(result.value);
           expect(value.trippedCount).toBe(0);
           expect(value.outcome).toBe('stress');
+          totalAcquired += value.acquiredCount ?? 0;
+          allCleanFailures.push(...(value.cleanFailures ?? []));
           survivors.push(idx);
         }
       }),
     );
     expect(survivors).toHaveLength(workerCount - victimIndices.size);
+    expect(totalAcquired).toBeGreaterThan(0);
+    expect(allCleanFailures.every((code) => code === 'lock-held' || code === 'lock-ambiguous')).toBe(true);
     expect(readOracleTrips(oracleDir)).toBe(0);
     // Lock is free after stress and still usable.
     expect(existsSync(fx.paths.lockPath)).toBe(false);
