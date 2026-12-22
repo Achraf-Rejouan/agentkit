@@ -114,13 +114,41 @@ runChild(async () => {
   const options = JSON.parse(process.argv[5] ?? '{}') as WorkerOptions;
   const fs = options.traceFile === undefined ? realFsOps : new TracingFsOps(realFsOps, options.traceFile);
   const baseReaders = createRealReaders();
+  const livenessLog: unknown[] = [];
+  const pushLog = (entry: unknown): void => {
+    livenessLog.push(entry);
+    if (livenessLog.length > 50) {
+      livenessLog.shift();
+    }
+  };
+  const loggedReaders =
+    options.mode === 'stress'
+      ? {
+          ...baseReaders,
+          kill0: (pid: number) => {
+            const result = baseReaders.kill0(pid);
+            pushLog({ call: 'kill0', pid, result, at: Date.now() });
+            return result;
+          },
+          readIdentity: (pid: number) => {
+            const result = baseReaders.readIdentity(pid);
+            pushLog({ call: 'readIdentity', pid, result, at: Date.now() });
+            return result;
+          },
+          ownIdentity: () => {
+            const result = baseReaders.ownIdentity();
+            pushLog({ call: 'ownIdentity', result, at: Date.now() });
+            return result;
+          },
+        }
+      : baseReaders;
   const readers =
     options.forceDeadPid === undefined
-      ? baseReaders
+      ? loggedReaders
       : {
-          ...baseReaders,
+          ...loggedReaders,
           kill0: (pid: number) =>
-            pid === options.forceDeadPid ? ('esrch' as const) : baseReaders.kill0(pid),
+            pid === options.forceDeadPid ? ('esrch' as const) : loggedReaders.kill0(pid),
         };
   const hooks: LockHooks = {};
   const hookCalls = new Set<string>();
@@ -185,7 +213,9 @@ runChild(async () => {
               diagnostic = ` diagnostic-error=${String(diagError)}`;
             }
           }
-          throw new Error(`stress acquire failed: ${error.failure}: ${error.message}${diagnostic}`);
+          throw new Error(
+            `stress acquire failed: ${error.failure}: ${error.message}${diagnostic} livenessLog=${JSON.stringify(livenessLog)}`,
+          );
         }
         throw error;
       }
