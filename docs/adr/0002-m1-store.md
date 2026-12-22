@@ -106,6 +106,44 @@ cache verification, repair/prune, and tree snapshots.
   `GIT_DIR`/`GIT_WORK_TREE`/`GIT_INDEX_FILE`. An isolation test asserts this.
 - **Git update-index format:** `--index-info -z` input is
   `<mode> <oid>\t<path>\0`, confirmed by test against `git mktree`.
+- **Phase B locking (`src/store/lock.ts`, `process.ts`, `probe.ts`, `flags.ts`):**
+  - `ownerLiveness` implements the §6.4.2 table top-to-bottom. Linux identity
+    is `/proc/sys/kernel/random/boot_id` + field 22 of `/proc/<pid>/stat`
+    (parsed after the last `)`); macOS uses `ps -o lstart= -p <pid>` with
+    `LC_ALL=C`, confirming `live` within 5 s and otherwise `ambiguous`
+    (**macOS never returns `pid-reused`**). Unsupported platforms return
+    `ambiguous`; `kill(pid, 0)` `ESRCH` is `dead`, `EPERM` counts as existing.
+  - Acquisition always takes `M` via temp-dir + rename, even for an unlocked
+    path. Steps 1–7 are implemented verbatim: S1 double `lstat` + owner bytes,
+    S2 revalidation (M ownership, P inode, owner-bytes digest, liveness),
+    S3 rename to stale, S4 identity/nonce verification with restore-and-abort
+    and `lock-takeover-conflict` flag, creation under M, post-acquisition
+    ownership verification (`lock-ownership-unverified` without touching P),
+    and M release. `M` is never taken over: dead/pid-reused/foreign/ambiguous
+    owners fail (`lock-mutex-blocked` / `lock-held-foreign`).
+  - Release verifies, renames to `*.released-*`, verifies the moved instance,
+    deletes best-effort, and never takes `M`. Pre-write fence returns
+    `lock-lost`; post-write size/ownership failure returns `lock-violation`.
+    Failure flags for `lock-takeover-conflict`, `lock-lost`, `lock-violation`
+    are appended to `<state>/store-failures.jsonl` (0600) for `doctor`.
+  - Filesystem probe runs once per state root and caches `fs-probe.json` for
+    24 h; any failure aborts every acquisition with `lock-fs-error` and message
+    `mutual exclusion is not available on this filesystem`.
+  - Test seam: `LockHooks` exists only in `src/store/lock.ts`; source scan test
+    asserts no other `src/` reference and no `process.env` hook selection.
+    Child workers use fork + IPC barrier (`test/children/lock-worker.ts`),
+    per-process `TracingFsOps` JSONL traces, injectable liveness readers, and
+    the exclusive-marker oracle. `vitest.config.ts` defines separate `unit` and
+    serial `lock` projects (lock group runs after unit, `fileParallelism:false`,
+    `maxWorkers:1`, 30 s timeouts).
+  - Verification run: 54 lock-project tests (including T-LOCK-1…12, liveness,
+    probe, 8-process seeded-kill stress) passed **20/20** consecutive runs with
+    no flakes. Seven mutation checks (S4 bypass, step-6 bypass, release R1
+    bypass, probe bypass, post-write size bypass, two-lock bypass, age-based
+    steal injection) were each caught by the corresponding test and reverted.
+  - Phase C/F follow-ups are recorded in `docs/UNRESOLVED.md` (M1-01
+    `verifyStream` no-fork assertions; M1-02 `lock.stolen` record appends;
+    M1-03 TTY `log unlock`).
 
 ## Consequences
 

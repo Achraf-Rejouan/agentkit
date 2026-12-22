@@ -79,3 +79,25 @@ follow-ups are non-blocking unless stated.
 - **Classification:** Implementation detail (resolved).
 - **Status:** Closed for M0.
 - **Decision:** Export `canonicalize(value: unknown): string`, throwing `CanonicalizationError` with stable `code` and value-free `path`; never include the offending value in messages or fields. Reject invalid numbers/values, non-plain objects, Date, sparse arrays, symbol keys, accessors, cycles, and depth exceeding the recorded cap of 512. Handle own `"__proto__"` safely. Expected hash constants are computed independently and recorded in tests.
+
+
+## M1-01 — `verifyStream` no-fork assertions in lock interleavings (Phase C)
+
+- **Sources:** `PROJECT_SPEC.md` §15.2 (lock interleavings, after each scenario `verifyStream` shows no fork); `MASTER_IMPLEMENTATION_PROMPT.md` §4 M1.
+- **Classification:** In-progress cross-phase dependency.
+- **Status:** Open during Phase B; `it.todo('T-LOCK-1..12: verifyStream shows no fork...')` present. Non-blocking for Phase B gate only; must close in Phase C.
+- **Decision:** Phase B implements locking and the mutual-exclusion oracle with a real protected output; `verifyStream` and the log writer do not exist until Phase C. Once Phase C lands, replace the todo with real `verifyStream` checks after every lock scenario and stress run.
+
+## M1-02 — `lock.stolen` record appends (Phase C)
+
+- **Sources:** `PROJECT_SPEC.md` §6.4.3 step 8, §15.2 (takeover records carry no host or PID).
+- **Classification:** In-progress cross-phase dependency.
+- **Status:** Open during Phase B. Non-blocking for Phase B gate only; must close in Phase C.
+- **Decision:** `acquireLock` returns `handle.takeover {reason: 'owner-dead' | 'pid-reused', ownerAgeMs}` and `forceUnlock` returns `lockRecordData: {reason: 'forced'}`; `buildLockStolenData` strips host/PID. The canonical record writer/ledger lands in Phase C, which appends these `lock.stolen` records.
+
+## M1-03 — `log unlock` TTY CLI (Phase F)
+
+- **Sources:** `PROJECT_SPEC.md` §6.4.5; `MASTER_IMPLEMENTATION_PROMPT.md` §4 M1 tasks 3 and 7.
+- **Classification:** In-progress CLI dependency.
+- **Status:** Open during Phase B; `forceUnlock` library function is implemented and tested. TTY requirement/confirmation and CLI wrapper land in Phase F. Non-blocking for Phase B gate only.
+- **Decision:** `log unlock` requires a TTY, prints lock/mutex owner records, asks for confirmation, calls `forceUnlock` (renames both to `*.forced-<nonce>`), then acquires normally and appends `lock.stolen {reason: 'forced'}`. CLI wiring and simulated-TTY tests are Phase F work; `forceUnlock` itself is done.
