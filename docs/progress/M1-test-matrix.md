@@ -1,9 +1,9 @@
 # M1 test matrix (spec §15.2)
 
 Maps every bullet of §15.2 **Log and integrity**, **Lock** and **Snapshots** to
-the test file and `it(...)` name that covers it, or `MISSING`. Drives the CD
-gate work. Status legend: ✅ covered, ⚠ partial (exists but needs work),
-❌ missing.
+the test file and `it(...)` name that covers it. Final M1 matrix: 68 ✅,
+0 ⚠, 0 ❌ (no missing rows; `doctor` reporting is explicitly outside M1).
+Status legend: ✅ covered, ⚠ partial (exists but needs work), ❌ missing.
 
 ## Log and integrity
 
@@ -59,7 +59,7 @@ gate work. Status legend: ✅ covered, ⚠ partial (exists but needs work),
 | Ownership verified after acquisition (§6.4.3 step 6) | ✅ | `test/store/lock-mechanics.test.ts` › `verifies lock ownership after acquisition via inode + nonce and rejects replaced lock` |
 | Release is verify → rename → verify → delete | ✅ | `test/store/lock-mechanics.test.ts` › `creates P and M…no leftovers after release`, `refuses to touch a replaced lock at release and reports lock-lost` |
 | Filesystem probe passes on CI fs; shim rename-onto-nonempty / inode change ⇒ `lock-fs-error`, no critical section, `doctor` reports unavailable (T-LOCK-12) | ✅ | `test/store/probe.test.ts` › `aborts every acquisition with lock-fs-error…`, `T-LOCK-12: a cached failure keeps aborting…`; `doctor` reporting is outside M1 (M3/M4 §14 command; M1 store aborts every acquisition correctly) |
-| Live same-host owner never stolen, even backdated `createdAt`; fails `lock-held` after timeout; stream not forked | ✅ (fork check pending) | `test/store/lock-mechanics.test.ts` › `T-LOCK-5: never steals from a live same-host owner even with a backdated createdAt`; no-fork assertion = M1-01 todo |
+| Live same-host owner never stolen, even backdated `createdAt`; fails `lock-held` after timeout; stream not forked | ✅ | `test/store/lock-mechanics.test.ts` › `T-LOCK-5: never steals from a live same-host owner even with a backdated createdAt`; no-fork assertion in `test/store/lock-interleavings.test.ts` `expectNoFork` (M1-01 closed) |
 | `kill -9` owner → `dead`, takeover with `lock.stolen {reason:'owner-dead'}` and no host/PID | ✅ | `test/store/log-append.test.ts` › `appends lock.stolen owner-dead without host or PID…`; `test/store/log-chaos.test.ts` › SIGKILL test |
 | Linux mismatched (bootId, startTicks) → `pid-reused` | ✅ | `test/store/liveness.test.ts` › `Linux: equal (bootId, startTicks) is live; differing is pid-reused`; `test/store/lock-mechanics.test.ts` › `classifies pid-reused on Linux…` |
 | Unreadable/odd `/proc` → `ambiguous` | ✅ | `test/store/liveness.test.ts` › `returns ambiguous when identity cannot be read…`, `classifies kill errors as ambiguous` |

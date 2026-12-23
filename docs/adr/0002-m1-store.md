@@ -1,7 +1,7 @@
 # ADR-0002: M1 store foundations, locking, log and snapshots
 
-- **Status:** Proposed (in progress)
-- **Date:** 2026-12-22
+- **Status:** Accepted (M1 complete)
+- **Date:** 2026-12-23
 - **Deciders:** maintainer
 - **Scope:** `PROJECT_SPEC.md` §6, §7, §15.2, §17 (M1); pre-approved M1 decisions
   D1–D9.

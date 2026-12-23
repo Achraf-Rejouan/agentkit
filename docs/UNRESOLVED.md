@@ -106,7 +106,7 @@ follow-ups are non-blocking unless stated.
 
 - **Sources:** `PROJECT_SPEC.md` §15.2 (T-LOCK-9); CI run `51043196019` (macOS), "Timed out waiting for hook \"critical\" (15.7 s)".
 - **Classification:** Suspected platform flake; diagnostic hardening, test not weakened.
-- **Status:** Open (residual risk on macOS); Linux is deterministic and green.
+- **Status:** Waived for M1 (macOS CI permanently non-gating per ADR-0003; residual risk is macOS-only; Linux deterministic and green).
 - **Decision:** Hypothesis was an unreaped (zombie) killed child classified `lock-ambiguous` on macOS. Verified: `spawnDeadPid` already does `forceKill(pid)` **and awaits `waitForExit()`** (the child's `exit` event reaps it) before any contender starts, so the harness cannot leave a zombie. Hardened diagnostics instead of weakening assertions: `waitForHook` timeout messages now include `alive`/`exitCode`/`signal` and stderr; `waitHookOrResult` gives the child a 750 ms grace to settle and appends its result, so a timeout reports the worker's actual `lock failure` code (e.g. `lock-ambiguous`, `lock-held`) when present. If the macOS timeout recurs, the report will carry the failure code and pause point. No test assertion was relaxed.
 
 ## M1-05 — Proposed spec erratum: §7.2 must require `-c core.hooksPath=/dev/null`
@@ -127,7 +127,7 @@ follow-ups are non-blocking unless stated.
 
 - **Sources:** `PROJECT_SPEC.md` §15.2 (chaos tests with real processes); CI run `51279031123` (macos-latest).
 - **Classification:** Suspected platform flake (same family as the `da5bb42` macOS `lock-ambiguous` race recorded in the Phase B gate evidence); test not weakened.
-- **Status:** Open (macOS only). Linux: 40/40 lock+chaos runs green, 0 flakes. macOS run `51279031123`: 257 passed / 2 failed / 1 skipped — `log-chaos.test.ts` › `concurrent appenders…` and `two processes racing to recover a torn tail…`, both `AssertionError: lock acquisition failed: lock-ambiguous`. Waived per user instruction ("forget about the macOS ci"); Ubuntu CI green.
+- **Status:** Waived for M1 (macOS CI permanently non-gating per ADR-0003; macOS-only `lock-ambiguous` flake). Linux: 40/40 lock+chaos runs green, 0 flakes. macOS run `51279031123`: 257 passed / 2 failed / 1 skipped — `log-chaos.test.ts` › `concurrent appenders…` and `two processes racing to recover a torn tail…`, both `AssertionError: lock acquisition failed: lock-ambiguous`. Waived per user instruction ("forget about the macOS ci"); Ubuntu CI green.
 - **Decision:** No assertion was relaxed. Root cause not yet isolated (macOS liveness/`ps` identity timing under concurrent `kill -9` stress is the working hypothesis, cf. M1-04 and experiment E5). Revisit when a macOS runner is reliably available; the failure mode is a *safe* one (acquisition aborts with `lock-ambiguous` rather than risking a fork).
 
 ## M1-08 — §7.4 submodule `moved` marker has no home in `SnapshotMeta`
