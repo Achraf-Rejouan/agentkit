@@ -316,7 +316,7 @@ cache verification, repair/prune, and tree snapshots.
    `beforeAll` and spawns the built CLI in isolated temp repos/state dirs
    (14 tests): verify healthy/corrupt/prefix-only/missing/named, repair
    quarantine + byte preservation + idempotence + healthy, prune expiry +
-   `stream.pruned`, unlock non-TTY refusal, decline under `script` PTY PTY
+   `stream.pruned`, unlock non-TTY refusal, decline under `script` PTY
    confirmation (owner records printed, nothing changed), confirm under PTY
    (lock/mutex renamed `*.forced-*`, forced record appended with no host/PID),
    ledger unlock, non-repo exit 125, and real `appendRecord` stream verified.
