@@ -99,8 +99,8 @@ follow-ups are non-blocking unless stated.
 
 - **Sources:** `PROJECT_SPEC.md` §6.4.5; `MASTER_IMPLEMENTATION_PROMPT.md` §4 M1 tasks 3 and 7.
 - **Classification:** In-progress CLI dependency.
-- **Status:** Open during Phase B; `forceUnlock` library function is implemented and tested. TTY requirement/confirmation and CLI wrapper land in Phase F. Non-blocking for Phase B gate only.
-- **Decision:** `log unlock` requires a TTY, prints lock/mutex owner records, asks for confirmation, calls `forceUnlock` (renames both to `*.forced-<nonce>`), then acquires normally and appends `lock.stolen {reason: 'forced'}`. CLI wiring and simulated-TTY tests are Phase F work; `forceUnlock` itself is done.
+- **Status:** **Closed** (Phase F). `src/cli.ts` (`dist/cli.js`) wires `agentkit log unlock <name>`; tests in `test/cli/log-cli.test.ts`: non-TTY refusal (exit 10, lock/mutex untouched, no forced record), PTY decline under `script` (owner records printed, untouched, exit 10), PTY confirm (lock and mutex renamed `*.forced-<nonce>`, `lock.stolen {reason:'forced'}` appended, no host/PID in record), and `_ledger` unlock.
+- **Decision:** `log unlock` requires a stdin+stdout TTY, prints lock/mutex owner records, asks a `node:readline` confirmation, calls `forceUnlock` (renames both to `*.forced-<nonce>`), then acquires normally via `appendForcedLockStolen` and appends `lock.stolen {reason: 'forced'}`; decline/refusal exits 10 without changes.
 
 ## M1-04 — T-LOCK-9 macOS hook timeout (residual flake risk)
 

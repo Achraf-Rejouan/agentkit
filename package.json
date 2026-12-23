@@ -15,6 +15,7 @@
     "depcheck": "depcruise src --config .dependency-cruiser.cjs"
   },
   "dependencies": {
+    "commander": "15.1.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -25,5 +26,8 @@
     "typescript-eslint": "8.76.0",
     "vite": "8.4.4",
     "vitest": "5.1.2"
+  },
+  "bin": {
+    "agentkit": "dist/cli.js"
   }
 }

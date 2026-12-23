@@ -285,7 +285,43 @@ cache verification, repair/prune, and tree snapshots.
     tree); comparison across kinds is meaningless (§7.1). Empty selection ⇒
     the empty-tree oid `4b825dc…`.
 
+### Phase F decisions (CLI, benchmarks, wrap-up)
+
+1. **Commander exact dependency:** `commander@15.1.0` (runtime dependency,
+   exact pin via `.npmrc save-exact=true`; published 2026-11-07, well past
+   pnpm's 24 h `minimumReleaseAge` default, no exclusions) is the only new
+   dependency added for M1 (spec §14 / §16). `pnpm-lock.yaml` committed.
+2. **CLI entry:** `src/cli.ts` compiles to `dist/cli.js` (`tsconfig.build.json`
+   `rootDir: src`), exposed as `package.json` `bin.agentkit`. Commander defines
+   `agentkit log verify [streams...]`, `repair <stream>`, `prune`, and
+   `unlock <name>`.
+3. **Exit codes (§14):** `0` ok/satisfied; `10` unsatisfied/anomaly (corrupt or
+   truncated ledger/stream, or `unlock` refused/declined); `20` unverified
+   (verified prefix only: `prefix-only`); `125` internal error (not a git repo,
+   unexpected exception, CLI usage error). `verify` prints the ledger line and
+   one line per stream; ledger-referenced streams with no file are reported
+   informationally (`<name>: stream-missing` / `pruned`) without failing.
+4. **`log unlock` TTY flow:** refuses with exit 10 unless stdin and stdout are
+   both TTYs (before any repo/state access); prints the lock and mutex
+   `owner.json` records (human-facing; the `lock.stolen` record later written
+   still carries no host/PID), asks a `node:readline` `[y/N]` confirmation,
+   leaves everything untouched on decline (exit 10), and on confirm calls
+   `forceUnlock` (renames both to `*.forced-<nonce>`), then
+   `appendForcedLockStolen` (acquires normally and appends
+   `lock.stolen {reason:'forced'}`). `_ledger` targets the ledger lock.
+5. **CLI wrappers:** `repair` reuses `repairStream` (`repaired=false
+   idempotent=true` on a healthy re-run); `prune` reuses `pruneStreams`; the
+   lock timeout is `CLI_LOCK_TIMEOUT_MS` (5 s, §6.4).
+6. **Integration tests:** `test/cli/log-cli.test.ts` builds `dist/cli.js` in
+   `beforeAll` and spawns the built CLI in isolated temp repos/state dirs
+   (14 tests): verify healthy/corrupt/prefix-only/missing/named, repair
+   quarantine + byte preservation + idempotence + healthy, prune expiry +
+   `stream.pruned`, unlock non-TTY refusal, decline under `script` PTY PTY
+   confirmation (owner records printed, nothing changed), confirm under PTY
+   (lock/mutex renamed `*.forced-*`, forced record appended with no host/PID),
+   ledger unlock, non-repo exit 125, and real `appendRecord` stream verified.
+
 ## Consequences
 
-Will be finalized in Phase F with lock, log, verification, snapshot and CLI
-details.
+Finalized in Phase F: lock/log/verification/snapshot/CLI details above,
+benchmarks in `docs/benchmarks.md`.

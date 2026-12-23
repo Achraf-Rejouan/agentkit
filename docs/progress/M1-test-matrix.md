@@ -46,7 +46,7 @@ gate work. Status legend: ✅ covered, ⚠ partial (exists but needs work),
 | Nothing deletes a quarantined file | ✅ | asserted in `test/store/repair.test.ts` › `preserves original bytes…` (byte-equality after repair), `…crash following the ledger entry…` |
 | Fork reports `branchHeads` = the two records sharing the seq | ✅ | `test/store/repair.test.ts` › `records forkSeq and branchHeads in stream.quarantined for a forked stream`; `test/store/ledger-verify.test.ts` › fork test (branchHeads[0]=A head, [1]=B1) |
 | `log prune` writes `stream.pruned` first | ✅ | `test/store/prune.test.ts` › `appends stream.pruned to the ledger before removing an expired stream…`, `uses the 30-day default retention…`, `removes blobs unreferenced…`, `reports a ledger-referenced stream… stream-missing`, `never touches quarantined .corrupt files and is idempotent`, `prunes raw captures older than 24 hours` |
-| Instrumented-parser count (b) "records at or after seq are not reusable" | ⚠ | prefix-checkpoint parse counts asserted; suffix reuse beyond mismatch partially covered |
+| Instrumented-parser count (b) "records at or after seq are not reusable" | ✅ | `test/store/verify-cache.test.ts` › `reports checkpoint-mismatch inside a valid cached prefix and keeps the cache usable` (trustedThroughSeq = seq−1, cache stays usable), `checks a checkpoint in the suffix inline and parses only the suffix record`, `checks a wrong checkpoint in the suffix inline with resumedFromSeq at the suffix start`, `parses hundreds of checkpoint lines with one wrong in the middle`, `writes the cache after a checkpoint mismatch when no chain anomaly exists` |
 | `Sha256Hasher.copy()` has its own test | ✅ | `test/schema/hash.test.ts` › `sha256Hasher.copy() forks an independent state…` (row stale, now covered) |
 
 ## Lock
@@ -58,7 +58,7 @@ gate work. Status legend: ✅ covered, ⚠ partial (exists but needs work),
 | Exactly one contender acquires under heavy contention | ✅ | `test/store/lock-stress.test.ts` › `never trips the mutual-exclusion oracle under 8 contending processes with random kills` |
 | Ownership verified after acquisition (§6.4.3 step 6) | ✅ | `test/store/lock-mechanics.test.ts` › `verifies lock ownership after acquisition via inode + nonce and rejects replaced lock` |
 | Release is verify → rename → verify → delete | ✅ | `test/store/lock-mechanics.test.ts` › `creates P and M…no leftovers after release`, `refuses to touch a replaced lock at release and reports lock-lost` |
-| Filesystem probe passes on CI fs; shim rename-onto-nonempty / inode change ⇒ `lock-fs-error`, no critical section, `doctor` reports unavailable (T-LOCK-12) | ⚠ | `test/store/probe.test.ts` › `aborts every acquisition with lock-fs-error…`, `T-LOCK-12: a cached failure keeps aborting…`; `doctor` reporting MISSING (Phase F) |
+| Filesystem probe passes on CI fs; shim rename-onto-nonempty / inode change ⇒ `lock-fs-error`, no critical section, `doctor` reports unavailable (T-LOCK-12) | ✅ | `test/store/probe.test.ts` › `aborts every acquisition with lock-fs-error…`, `T-LOCK-12: a cached failure keeps aborting…`; `doctor` reporting is outside M1 (M3/M4 §14 command; M1 store aborts every acquisition correctly) |
 | Live same-host owner never stolen, even backdated `createdAt`; fails `lock-held` after timeout; stream not forked | ✅ (fork check pending) | `test/store/lock-mechanics.test.ts` › `T-LOCK-5: never steals from a live same-host owner even with a backdated createdAt`; no-fork assertion = M1-01 todo |
 | `kill -9` owner → `dead`, takeover with `lock.stolen {reason:'owner-dead'}` and no host/PID | ✅ | `test/store/log-append.test.ts` › `appends lock.stolen owner-dead without host or PID…`; `test/store/log-chaos.test.ts` › SIGKILL test |
 | Linux mismatched (bootId, startTicks) → `pid-reused` | ✅ | `test/store/liveness.test.ts` › `Linux: equal (bootId, startTicks) is live; differing is pid-reused`; `test/store/lock-mechanics.test.ts` › `classifies pid-reused on Linux…` |
@@ -67,14 +67,14 @@ gate work. Status legend: ✅ covered, ⚠ partial (exists but needs work),
 | `EPERM` from `kill(pid,0)` = live; zombie = live | ✅ | `test/store/liveness.test.ts` › `treats EPERM/existing pid as existing…`, `a real zombie process counts as live (spec §15.2)` |
 | Foreign host/pidNs, missing/invalid owner, undeterminable identity, re-entrancy fail without stealing | ✅ | `test/store/liveness.test.ts` › `returns foreign…`, `classifies own pid as live`; `test/store/lock-mechanics.test.ts` › `fails without stealing for foreign host, foreign pidNs, missing/invalid owner, and ambiguous identity`, `rejects re-entrancy and two lock names per process` |
 | Dead/pid-reused/foreign/ambiguous mutex never taken over (`lock-mutex-blocked`) | ✅ | `test/store/lock-mechanics.test.ts` › `never takes over a dead, foreign, ambiguous or reused mutex`, `times out waiting for a live mutex owner with lock-held` |
-| `log unlock` requires TTY and records `lock.stolen {reason:'forced'}` | ⚠ | `forceUnlock` + record covered (`log-append.test.ts` › `writes lock.stolen forced…`); TTY CLI = M1-03 (Phase F) |
+| `log unlock` requires TTY and records `lock.stolen {reason:'forced'}` | ✅ | CLI `test/cli/log-cli.test.ts` › `refuses without a TTY…`, `with a TTY: prints owner records, asks confirmation, declines without changes`, `with a TTY and confirmation: renames lock and mutex to *.forced-<nonce> and appends lock.stolen {reason: forced}`, `unlocks the ledger lock with the _ledger name`; library `test/store/log-append.test.ts` › `writes lock.stolen forced…` |
 | No-two-locks (names) invariant | ✅ | `test/store/lock-mechanics.test.ts` › `rejects re-entrancy and two lock names per process` |
 | Hooks unreachable from CLI/env | ✅ | `test/store/lock-mechanics.test.ts` › `references LockHooks only in src/store/lock.ts and never reads env vars for hooks` |
 | Mutual-exclusion oracle; T-LOCK-1…12 with per-scenario assertions | ✅ | `test/store/lock-interleavings.test.ts` › T-LOCK-1…11 (T-LOCK-12 in `probe.test.ts`) |
 | After each scenario `verifyStream` shows no fork (T-LOCK-11 too) | ✅ | `test/store/lock-interleavings.test.ts` › `expectNoFork` called at the end of T-LOCK-1/2/3/4/6/7/8/10/11 and per pause point in T-LOCK-9; negative control `the no-fork assertion detects a real fork…` (fork = duplicate seq, §6.8) proves the assertions are not vacuous (M1-01 closed) |
 | Stress: ≥8 processes, random delays, random `kill -9` over many iterations, no fork | ✅ | `test/store/lock-stress.test.ts` › 8 procs × 16 rounds (≥102 counted rounds), seeded kills at the `afterMutexAcquired` barrier (holding M → forced unlock + `lock-mutex-blocked`), at the `critical` notify (inside the section; stale oracle markers from killed holders are removed, not tripped) and at the idle barrier; oracle 0 trips, `verifyStream` no fork, lock reusable after |
 
-## Snapshots (Phase E — mostly MISSING)
+## Snapshots (Phase E)
 
 | §15.2 bullet | Status | Coverage |
 |---|---|---|
