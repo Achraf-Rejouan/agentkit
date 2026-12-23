@@ -122,3 +122,10 @@ follow-ups are non-blocking unless stated.
 - **Classification:** Proposed spec erratum (user will apply to the spec).
 - **Status:** Open pending spec edit by the user. Implementation and tests already write the file 0600 at the state root.
 - **Decision:** The Phase B/C failure-flag file (`{at, kind, name[, detail]}`, best-effort, one JSON object per line) is written at `<stateRoot>/store-failures.jsonl` so `doctor` can report it, but §6.1 does not list it. Proposed erratum: add it to the §6.1 layout with the privacy invariant that entries never contain hostnames, PIDs or filesystem paths (mirroring §6.4.3 step 8 for `lock.stolen`); `name` is a bare stream basename. The invariant is pinned by assertions in `test/store/lock-interleavings.test.ts` › T-LOCK-2.
+
+## M1-07 — macOS `log-chaos` `lock-ambiguous` recurrence (run 51279031123)
+
+- **Sources:** `PROJECT_SPEC.md` §15.2 (chaos tests with real processes); CI run `51279031123` (macos-latest).
+- **Classification:** Suspected platform flake (same family as the `da5bb42` macOS `lock-ambiguous` race recorded in the Phase B gate evidence); test not weakened.
+- **Status:** Open (macOS only). Linux: 40/40 lock+chaos runs green, 0 flakes. macOS run `51279031123`: 257 passed / 2 failed / 1 skipped — `log-chaos.test.ts` › `concurrent appenders…` and `two processes racing to recover a torn tail…`, both `AssertionError: lock acquisition failed: lock-ambiguous`. Waived per user instruction ("forget about the macOS ci"); Ubuntu CI green.
+- **Decision:** No assertion was relaxed. Root cause not yet isolated (macOS liveness/`ps` identity timing under concurrent `kill -9` stress is the working hypothesis, cf. M1-04 and experiment E5). Revisit when a macOS runner is reliably available; the failure mode is a *safe* one (acquisition aborts with `lock-ambiguous` rather than risking a fork).
