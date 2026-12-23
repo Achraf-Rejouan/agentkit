@@ -45,7 +45,7 @@ gate work. Status legend: ✅ covered, ⚠ partial (exists but needs work),
 | Repair: replacement links match ledger | ✅ | `test/store/repair.test.ts` › `preserves original bytes…` (ledger `stream.quarantined` + `stream.continued` previous), `repairs a second corruption…` |
 | Nothing deletes a quarantined file | ✅ | asserted in `test/store/repair.test.ts` › `preserves original bytes…` (byte-equality after repair), `…crash following the ledger entry…` |
 | Fork reports `branchHeads` = the two records sharing the seq | ✅ | `test/store/repair.test.ts` › `records forkSeq and branchHeads in stream.quarantined for a forked stream`; `test/store/ledger-verify.test.ts` › fork test (branchHeads[0]=A head, [1]=B1) |
-| `log prune` writes `stream.pruned` first | ❌ | MISSING (Phase D: retention §6.10) |
+| `log prune` writes `stream.pruned` first | ✅ | `test/store/prune.test.ts` › `appends stream.pruned to the ledger before removing an expired stream…`, `uses the 30-day default retention…`, `removes blobs unreferenced…`, `reports a ledger-referenced stream… stream-missing`, `never touches quarantined .corrupt files and is idempotent`, `prunes raw captures older than 24 hours` |
 | Instrumented-parser count (b) "records at or after seq are not reusable" | ⚠ | prefix-checkpoint parse counts asserted; suffix reuse beyond mismatch partially covered |
 | `Sha256Hasher.copy()` has its own test | ❌ | MISSING (task 4) |
 
