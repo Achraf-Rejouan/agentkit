@@ -129,3 +129,24 @@ follow-ups are non-blocking unless stated.
 - **Classification:** Suspected platform flake (same family as the `da5bb42` macOS `lock-ambiguous` race recorded in the Phase B gate evidence); test not weakened.
 - **Status:** Open (macOS only). Linux: 40/40 lock+chaos runs green, 0 flakes. macOS run `51279031123`: 257 passed / 2 failed / 1 skipped — `log-chaos.test.ts` › `concurrent appenders…` and `two processes racing to recover a torn tail…`, both `AssertionError: lock acquisition failed: lock-ambiguous`. Waived per user instruction ("forget about the macOS ci"); Ubuntu CI green.
 - **Decision:** No assertion was relaxed. Root cause not yet isolated (macOS liveness/`ps` identity timing under concurrent `kill -9` stress is the working hypothesis, cf. M1-04 and experiment E5). Revisit when a macOS runner is reliably available; the failure mode is a *safe* one (acquisition aborts with `lock-ambiguous` rather than risking a fork).
+
+## M1-08 — §7.4 submodule `moved` marker has no home in `SnapshotMeta`
+
+- **Sources:** `PROJECT_SPEC.md` §7.4 (type sketch: `coverage: { submodules: 'none'|'gitlink-only'; … }`) vs §7.4 prose: "Submodules: record gitlink oids only (`gitlink-only`), **plus `moved`** if `git -C sub rev-parse HEAD` (hardened) differs from the index entry… Nested repos are treated the same."
+- **Classification:** Spec internal inconsistency (prose requires a marker; the frozen type has no field for it). Additionally, "differs from the index entry" is undefined for nested repos (no index entry exists) and the accompanying policy (`warn` default / `fail` strict) belongs to profiles not present in M1.
+- **Status:** Open. M1 implements the type sketch exactly: `coverage.submodules: 'none' | 'gitlink-only'` (gitlink pointer oids only, no recursion), `nestedRepos: string[]` labels. The `moved` detection is **not** implemented.
+- **Decision:** Do not extend the frozen type unilaterally. Proposed errata (user applies): add `moved?: string[]` to `coverage` (paths whose submodule/nested-repo HEAD differs from the index gitlink, or is unresolvable), with nested repos compared against… (needs a defined baseline) — and move the warn/fail policy to §12 profiles (M2+). Failing test not applicable: no spec-derived test can name a field the type does not have.
+
+## M1-09 — `partialPaths` membership semantics undefined
+
+- **Sources:** `PROJECT_SPEC.md` §7.4 type sketch: `partialPaths: string[] /* ≤ 20 */` — the only definition; §7.1/§7.3 never say which paths belong in it.
+- **Classification:** Spec under-specification (cap is given, membership is not).
+- **Status:** Open (implemented per draft, documented here). Draft semantics: a *selected* path that could not contribute to identity — special files (FIFO/socket/device, excluded by §7.1) and files that vanished or were unreadable between enumeration and read — listed up to 20 entries, sorted, purely as a coverage label. It never changes `identity.oid`.
+- **Decision:** If the intended semantics differ (e.g. only special files, or also unreadable tracked files as a `partial-tree` signal per `PolicyFailure = 'partial-tree'`), the type comment should say so. No assertion weakening: tests cover sparse/nested/gitlink labels; `partialPaths` has no dedicated test while its membership is undefined.
+
+## M1-10 — `stagedMatchesWorktree: 'differs'` has no home for the path list
+
+- **Sources:** `PROJECT_SPEC.md` §7.4 type: `stagedMatchesWorktree?: true | 'differs'`; §7.4 prose: "…otherwise `'differs'` (unstaged edits **or** filter/eol normalization) **with the path list**"; §15.2 row 991: "partial staging reported `differs`".
+- **Classification:** Spec internal inconsistency (prose requires a path list; the union type cannot carry one).
+- **Status:** Open. M1 implements the type exactly: `true | 'differs'`, no paths. Tests assert `differs` for an unstaged edit and `true` after staging (§15.2 row 991).
+- **Decision:** Proposed errata (user applies): `stagedMatchesWorktree?: true | { differs: string[] /* ≤ 20 */ }`. Until then no path list is computed or reported; the `differs` signal alone satisfies row 991.

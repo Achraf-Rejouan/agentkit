@@ -219,6 +219,68 @@ cache verification, repair/prune, and tree snapshots.
   stream with no file and no `stream.pruned` reports `stream-missing`
   (informational). Implemented in `src/store/prune.ts`.
 
+### Phase E decisions (snapshots, §7)
+
+1. **`src/store/snapshot.ts` is read-only re: the subject repo.** The
+   `worktree-raw` tree is built through a temporary index in `os.tmpdir()`
+   (fresh nonce name, removed in `finally`), fed by `update-index -z
+   --index-info` with Node-computed blob oids — no blobs are written, only
+   small tree objects (§7.3 step 5). Nothing in the snapshot path writes into
+   `.git/` or the worktree.
+2. **Verification comparison excludes `ctime` (step 6), includes it (step 3).**
+   §7.3 step 3 (in-read) compares device, inode, size, mtime, ctime as
+   written. Step 6 (between passes) compares device, inode, size, mtime and
+   mode class but **not** ctime: §15.2 pins a same-size/same-mtime rewrite
+   between passes as a *known undetected* limitation, and ctime cannot be
+   restored from userspace — including it would make the pinned limitation
+   unobservable (its test would fail). A touch (mtime only, same inode/mode/
+   content) is accepted; a rename-over is caught via the inode change; mode
+   changes are caught via the mode class.
+3. **Racy window:** mtime **or** ctime within 2 s of snapshot start ⇒ racy ⇒
+   always re-read during verification (§7.3 step 4). Retries: ≤ 2, 50 ms
+   apart, synchronous (`Atomics.wait`) — `takeSnapshot` stays a synchronous
+   API; `hooks.afterPass` is a test-only seam (D2) invoked between the
+   identity build and the verification pass of each attempt.
+4. **`GIT_INDEX_FILE` threading.** `git.ts` `buildEnv` strips *all* inherited
+   `GIT_*` (§7.2 allowlist discipline); `takeSnapshot` therefore maps
+   `options.indexFile ?? process.env.GIT_INDEX_FILE` (hook context — the
+   caller, Phase F CLI, decides whether a hook context exists) into an
+   explicit `indexFile` option on **every** index-reading call (`ls-files -s`,
+   `ls-files -o`, `ls-files -v`, `write-tree`), never relying on ambient env
+   propagation. `GIT_INDEX_FILE` never reaches non-index commands.
+5. **Symlinks are never `open()`ed** (open would follow the link and fail on
+   dangling targets): the blob is the link target bytes read via
+   `readlink`, guarded by `lstat` before/after (mode `120000`).
+6. **Unmerged pre-check:** stage > 0 entries in `ls-files -s` ⇒
+   `flags.conflicted = true`; `index-tree` throws `SnapshotError {kind:
+   'unmerged'}` before building (§7.4). `worktree-raw` proceeds, hashing
+   unmerged paths from working-tree content (§7.3 step 3).
+7. **Coverage labels:** nested repos = untracked entries ending in `/` from
+   `ls-files -o` (git's own output); `submodules: 'gitlink-only'` when any
+   index entry has mode `160000` (pointer oid only, no recursion); `sparse`
+   = `core.sparseCheckout = true` **or** any `ls-files -v` tag `S`
+   (skip-worktree). The `moved` marker of §7.4 prose is **not** implemented —
+   no home in the frozen type: UNRESOLVED M1-08.
+8. **`ignoreDigest`** = `hash()` of a canonical object
+   `{exclude, excludesFile, gitignores}`: blob digest of
+   `<commonDir>/info/exclude` (or `absent`), blob digest of
+   `core.excludesFile` if configured else `$XDG_CONFIG_HOME/git/ignore`
+   (else `~/.config/git/ignore`), and the sorted `[path, index-oid]` pairs
+   of tracked `.gitignore` files. Diagnostic only — reuse never depends on it
+   (§7.4).
+9. **`stagedMatchesWorktree`** is computed only for `index-tree`: every
+   tracked path's index blob oid must equal the raw worktree blob oid
+   (exact, no filters) ⇒ `true`, else `'differs'`. No path list (type gap:
+   UNRESOLVED M1-10).
+10. **`core.fileMode=false`** ⇒ tracked mode taken from the index entry;
+    untracked files always stat-derived (§7.3 step 3 wording: "index mode for
+    tracked files"). Unmerged/special-file/partialPaths semantics: UNRESOLVED
+    M1-09.
+11. **Identity kinds stay distinct:** `worktree-raw` (selected-set tree,
+    includes untracked, excludes ignored/missing) vs `index-tree` (staged
+    tree); comparison across kinds is meaningless (§7.1). Empty selection ⇒
+    the empty-tree oid `4b825dc…`.
+
 ## Consequences
 
 Will be finalized in Phase F with lock, log, verification, snapshot and CLI

@@ -47,7 +47,7 @@ gate work. Status legend: ✅ covered, ⚠ partial (exists but needs work),
 | Fork reports `branchHeads` = the two records sharing the seq | ✅ | `test/store/repair.test.ts` › `records forkSeq and branchHeads in stream.quarantined for a forked stream`; `test/store/ledger-verify.test.ts` › fork test (branchHeads[0]=A head, [1]=B1) |
 | `log prune` writes `stream.pruned` first | ✅ | `test/store/prune.test.ts` › `appends stream.pruned to the ledger before removing an expired stream…`, `uses the 30-day default retention…`, `removes blobs unreferenced…`, `reports a ledger-referenced stream… stream-missing`, `never touches quarantined .corrupt files and is idempotent`, `prunes raw captures older than 24 hours` |
 | Instrumented-parser count (b) "records at or after seq are not reusable" | ⚠ | prefix-checkpoint parse counts asserted; suffix reuse beyond mismatch partially covered |
-| `Sha256Hasher.copy()` has its own test | ❌ | MISSING (task 4) |
+| `Sha256Hasher.copy()` has its own test | ✅ | `test/schema/hash.test.ts` › `sha256Hasher.copy() forks an independent state…` (row stale, now covered) |
 
 ## Lock
 
@@ -81,9 +81,9 @@ gate work. Status legend: ✅ covered, ⚠ partial (exists but needs work),
 | Sentinel scripts (clean filter, `core.fsmonitor`, hooks) never run during any agentkit Git call | ✅ | `test/store/git.test.ts` › `runs every allowed subcommand without firing filters, fsmonitor or hooks` |
 | Git helper rejects non-whitelisted subcommands | ✅ | `test/store/git.test.ts` › `rejects forbidden subcommands before spawning any process` |
 | `GIT_INDEX_FILE` never reaches checks | ✅ | `test/store/git.test.ts` › `scrubs inherited GIT_* variables and sets the required hardening env` |
-| Exec bit, symlink, CRLF changes alter identity; untracked included; ignored excluded; deleted tracked omitted; unborn HEAD; linked worktrees equal identity; SHA-256 repo | ❌ | MISSING (Phase E) |
-| Editing `.agentkit/config.yml` changes identity; XDG state never does | ❌ | MISSING (Phase E; M2 invalidation test) |
-| File edited mid-snapshot → retry then `unstable`; rename-over caught; touch-only accepted; same-size same-mtime rewrite pinned as known undetected | ❌ | MISSING (Phase E) |
-| Unmerged entries set `conflicted`; `index-tree` fails with `unmerged`; sparse flag; submodule/nested-repo coverage labels | ❌ | MISSING (Phase E) |
-| Pre-commit: inherited `GIT_INDEX_FILE`; partial staging reported `differs` | ❌ | MISSING (Phase E) |
-| Ignore-rule changes: no-match leaves identity unchanged, evidence reused with changed `ignoreDigest`; match changes identity | ❌ | MISSING (Phase E) |
+| Exec bit, symlink, CRLF changes alter identity; untracked included; ignored excluded; deleted tracked omitted; unborn HEAD; linked worktrees equal identity; SHA-256 repo | ✅ | `test/store/snapshot.test.ts` › identity describe (9 tests): untracked/ignored selection, exec bit, symlink, CRLF, deleted, unborn HEAD, linked worktrees, sha256, unmerged |
+| Editing `.agentkit/config.yml` changes identity; XDG state never does | ✅ | `snapshot.test.ts` › `editing .agentkit/config.yml changes identity; XDG state never does` + `core.fileMode=false pins tracked modes…`; evidence-invalidation consequence = M2 |
+| File edited mid-snapshot → retry then `unstable`; rename-over caught; touch-only accepted; same-size same-mtime rewrite pinned as known undetected | ✅ | `snapshot.test.ts` › consistency describe (6 tests): unstable after 3 passes, single-edit retry, rename-over via inode, touch accepted, pinned same-size/same-mtime undetected, racyFiles ≥ 1 |
+| Unmerged entries set `conflicted`; `index-tree` fails with `unmerged`; sparse flag; submodule/nested-repo coverage labels | ✅ | `snapshot.test.ts` › unmerged/conflict tests, `sparse checkouts are labelled`, `nested repositories are labelled…gitlink-only`, `in-progress operations are flagged` |
+| Pre-commit: inherited `GIT_INDEX_FILE`; partial staging reported `differs` | ✅ | `snapshot.test.ts` › `inherits GIT_INDEX_FILE from the environment` + `index-tree reflects the staged tree and stagedMatchesWorktree flags differences` (env threading via explicit `indexFile` — `buildEnv` strips `GIT_*`) |
+| Ignore-rule changes: no-match leaves identity unchanged, evidence reused with changed `ignoreDigest`; match changes identity | ✅ | `snapshot.test.ts` › `an ignore pattern matching nothing…` (info/exclude + XDG excludes) and `an ignore pattern matching a file changes identity`; evidence-reuse half = M2 |
