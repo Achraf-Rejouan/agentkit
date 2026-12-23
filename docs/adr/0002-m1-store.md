@@ -159,6 +159,66 @@ cache verification, repair/prune, and tree snapshots.
     `verifyStream` no-fork assertions; M1-02 `lock.stolen` record appends;
     M1-03 TTY `log unlock`).
 
+### Phase C/D decisions (log, verify, repair, prune)
+
+- **Record-data schemas in the schema layer:** zod schemas for record `data`
+  (`KNOWN_RECORD_TYPES`, `validateRecordTypeData`) live in
+  `src/schema/records.ts`; `src/store/record.ts` re-exports them. The store
+  never imports zod directly (depcheck rule
+  `store-may-import-only-schema-store-and-node-builtins`).
+- **Blob spill threshold:** a canonical line over 3800 UTF-8 bytes (record
+  JSON + `\n`) stores its payload in `blobs/<aa>/<hash>`; the blob is written
+  and renamed into place **before** the record line is appended, and a failed
+  blob write appends no record (stream stays usable). Exactly 3800 bytes
+  stays inline.
+- **Quarantine on append is spec-mandated, not a §6.9 conflict:** §6.8 step
+  4 and §6.9's final sentence require a complete-but-invalid last line found
+  during append to quarantine (ledger entry first, original bytes preserved
+  as `.corrupt-<ts>`, linked replacement segment); §6.9's "explicit command
+  only" scopes the `log repair` command, not this append-time path.
+- **Record ordering on recovery/takeover:** `log.recovered` is appended
+  before `lock.stolen`, and `lock.stolen` before the originally requested
+  record (chaos order: `event, log.recovered, lock.stolen, event`).
+- **Checkpoint ordering (no nested locks):** fsync stream → append ledger →
+  fsync ledger, with the stream lock released before the ledger append
+  (§6.7 lock ordering); verified by an fs-order trace test.
+- **Probe cache seam:** `ensureFilesystemProbe({force})` bypasses the 24 h
+  cache so Phase F `init`/`doctor` can run a fresh probe; `acquireLock` uses
+  the cache.
+- **`store-failures.jsonl` (not in §6.1 — see UNRESOLVED M1-06):**
+  best-effort JSONL `{at, kind, name[, detail]}` at the state root, 0600,
+  `name` a bare stream basename. Invariant (pinned in T-LOCK-2): never
+  contains hostnames, PIDs or filesystem paths — same privacy rule as
+  `lock.stolen` (§6.4.3 step 8). Written best-effort; a failed flag write
+  never turns into a crash.
+- **Pending tail → `prefix-only`:** a partial last line (torn/NUL tail) is
+  not an anomaly; verification reports `state: 'prefix-only'` with the
+  trusted prefix. An all-NUL tail classifies `nul-tail`, a mixed tail
+  `torn-tail`, both recovery-safe.
+- **`-1` sentinels:** `lastValidSeq = -1` for an empty/NUL-only file;
+  `trustedThroughSeq = -1` when the first anomaly is at seq 0 (spec §6.8
+  step 5: `atSeq − 1`, no clamping).
+- **`verifyStream` fails closed on ENOENT:** a missing stream file throws
+  (`missingAsEmpty` is used only for the ledger, where an absent ledger is a
+  valid empty chain) — never reported as a verified empty stream.
+- **Anomaly selection:** earliest `atSeq` wins; on equal `atSeq` the reported
+  kind priority is chain anomaly > `checkpoint-mismatch` >
+  `checkpoint-truncated` (spec §6.8 step 5 defines the combination via
+  `min`; the tie priority is draft-defined).
+- **`branchHeads = [prevHash, recordHash]`:** the last trusted record's hash
+  and the offending record's hash at the fork seq.
+- **`recordCount` = valid records walked** (not lines read).
+- **Cache rules:** written only when no *chain* anomaly exists (even after a
+  checkpoint mismatch, §6.8 step 6), guarded by `fileId` +
+  `verifierVersion` + `byteLength`; a warm cache must equal a cold walk
+  (property test).
+- **Retention/prune (§6.10):** `stream.pruned` is appended to the ledger
+  **before** removing the stream; stream and ledger locks are never held
+  together; blob GC keeps `$blob` hashes referenced by remaining stream
+  files; raw captures TTL 24 h; `.corrupt-*` files exempt; a ledger-known
+  stream with no file and no `stream.pruned` reports `stream-missing`
+  (informational). Implemented in `src/store/prune.ts`.
+
 ## Consequences
 
 Will be finalized in Phase F with lock, log, verification, snapshot and CLI

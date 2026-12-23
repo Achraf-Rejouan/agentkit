@@ -203,6 +203,17 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
     expect(verifyLockOwnership(handleForOwner(fx.base, owner, l2Stat.dev, l2Stat.ino), realFsOps)).toBe(true);
     const flags = readStoreFailureFlags(fx.stateRoot);
     expect(flags.some((f) => f.kind === 'lock-takeover-conflict' && f.name === 'session')).toBe(true);
+    // Privacy invariant: the diagnostic flag file never carries hostnames,
+    // PIDs or filesystem paths (mirrors §6.4.3's no-host/no-PID rule for
+    // `lock.stolen`); `name` is a bare stream basename.
+    const rawFlags = readFileSync(path.join(fx.stateRoot, 'store-failures.jsonl'), 'utf8');
+    expect(rawFlags).not.toMatch(/"pid"|"host"/);
+    expect(rawFlags).not.toContain(fx.stateRoot);
+    expect(rawFlags).not.toContain(fx.root);
+    for (const flag of flags) {
+      expect(flag.name).not.toContain('/');
+      expect(flag.name).not.toContain(path.sep);
+    }
     // Critical section never entered and M released.
     expect(existsSync(fx.paths.mutexPath)).toBe(false);
     expect(readOracleTrips(path.join(fx.root, 'oracle'))).toBe(0);

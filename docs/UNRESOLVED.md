@@ -115,3 +115,10 @@ follow-ups are non-blocking unless stated.
 - **Classification:** Proposed spec erratum (user will apply to the spec).
 - **Status:** Open pending spec edit by the user.
 - **Decision:** §7.2 must also require passing `-c core.hooksPath=/dev/null`, because `git update-index` runs `post-index-change` hooks (which the sentinel proved can fire) unless `core.hooksPath` is redirected. Until the spec text is amended, the implementation and tests already pass `-c core.hooksPath=/dev/null`.
+
+## M1-06 — Proposed spec erratum: §6.1 layout lacks `store-failures.jsonl`
+
+- **Sources:** `PROJECT_SPEC.md` §6.1 (state layout); `src/store/flags.ts` (`<stateRoot>/store-failures.jsonl`).
+- **Classification:** Proposed spec erratum (user will apply to the spec).
+- **Status:** Open pending spec edit by the user. Implementation and tests already write the file 0600 at the state root.
+- **Decision:** The Phase B/C failure-flag file (`{at, kind, name[, detail]}`, best-effort, one JSON object per line) is written at `<stateRoot>/store-failures.jsonl` so `doctor` can report it, but §6.1 does not list it. Proposed erratum: add it to the §6.1 layout with the privacy invariant that entries never contain hostnames, PIDs or filesystem paths (mirroring §6.4.3 step 8 for `lock.stolen`); `name` is a bare stream basename. The invariant is pinned by assertions in `test/store/lock-interleavings.test.ts` › T-LOCK-2.
