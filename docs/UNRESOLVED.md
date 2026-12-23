@@ -85,15 +85,15 @@ follow-ups are non-blocking unless stated.
 
 - **Sources:** `PROJECT_SPEC.md` §15.2 (lock interleavings, after each scenario `verifyStream` shows no fork); `MASTER_IMPLEMENTATION_PROMPT.md` §4 M1.
 - **Classification:** In-progress cross-phase dependency.
-- **Status:** Open during Phase B; `it.todo('T-LOCK-1..12: verifyStream shows no fork...')` present. Non-blocking for Phase B gate only; must close in Phase C.
-- **Decision:** Phase B implements locking and the mutual-exclusion oracle with a real protected output; `verifyStream` and the log writer do not exist until Phase C. Once Phase C lands, replace the todo with real `verifyStream` checks after every lock scenario and stress run.
+- **Status:** **Closed** (commit `d9b9529`). Phase B had the todo because `verifyStream` did not exist yet; Phase C/D landed it.
+- **Decision:** Replaced the todo with `expectNoFork(fx, label)` — asserts `state=verified`, no anomaly, `recordCount=1`, `trustedThroughSeq=0` on the fixture-seeded stream — called at the end of T-LOCK-1/2/3/4/6/7/8/10/11 and per pause point inside T-LOCK-9. A negative control (`the no-fork assertion detects a real fork…`) appends a duplicate-seq record and asserts `state=corrupt`, `kind=fork`, `atSeq=0`, `branchHeads` length 2, `trustedThroughSeq=-1` (§6.8 steps 3–5), proving the assertions are not vacuous. The stress test additionally asserts `verifyStream` no fork and a reusable lock after the run.
 
 ## M1-02 — `lock.stolen` record appends (Phase C)
 
 - **Sources:** `PROJECT_SPEC.md` §6.4.3 step 8, §15.2 (takeover records carry no host or PID).
 - **Classification:** In-progress cross-phase dependency.
-- **Status:** Open during Phase B. Non-blocking for Phase B gate only; must close in Phase C.
-- **Decision:** `acquireLock` returns `handle.takeover {reason: 'owner-dead' | 'pid-reused', ownerAgeMs}` and `forceUnlock` returns `lockRecordData: {reason: 'forced'}`; `buildLockStolenData` strips host/PID. The canonical record writer/ledger lands in Phase C, which appends these `lock.stolen` records.
+- **Status:** **Closed** (Phase C record writer landed). Tests: `test/store/log-append.test.ts` › `appends lock.stolen owner-dead without host or PID before the requested record on takeover` (order: `lock.stolen` before the requested record) and `writes lock.stolen forced after forceUnlock clears lock and mutex`; `test/store/record-blob.test.ts` asserts the `lock.stolen` data schema **rejects** a `pid` field; `test/store/log-chaos.test.ts` asserts the SIGKILL takeover records `lock.stolen`.
+- **Decision:** `acquireLock` returns `handle.takeover {reason: 'owner-dead' | 'pid-reused', ownerAgeMs}` and `forceUnlock` returns `lockRecordData: {reason: 'forced'}`; `buildLockStolenData` strips host/PID; the Phase C `appendRecord` path appends `lock.stolen` before the requested record on takeover.
 
 ## M1-03 — `log unlock` TTY CLI (Phase F)
 
