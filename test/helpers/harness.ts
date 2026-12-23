@@ -148,7 +148,10 @@ export class ChildHandle<T = unknown> {
       const timer = setTimeout(() => {
         reject(
           new Error(
-            `Timed out waiting for hook "${name}" from ${this.entry}; stderr=${this.stderr()}`,
+            `Timed out waiting for hook "${name}" from ${this.entry}; ` +
+              `alive=${String(this.child.exitCode === null && this.child.signalCode === null)} ` +
+              `exitCode=${String(this.child.exitCode)} signal=${String(this.child.signalCode)}; ` +
+              `stderr=${this.stderr()}`,
           ),
         );
       }, timeoutMs);

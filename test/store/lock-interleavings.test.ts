@@ -99,9 +99,19 @@ async function waitHookOrResult<T>(
     );
   }
   if (outcome.kind === 'hook-error') {
-    throw new Error(
-      `${label}: ${outcome.error instanceof Error ? outcome.error.message : String(outcome.error)}`,
-    );
+    // Give the child a moment to settle so the failure includes its lock
+    // failure code (e.g. lock-ambiguous) instead of only the hook timeout.
+    const grace = await Promise.race([
+      handle.result.then((res) => ({ settled: true as const, res })),
+      new Promise<{ settled: false }>((resolve) =>
+        setTimeout(() => resolve({ settled: false }), 750),
+      ),
+    ]);
+    const base = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
+    if (grace.settled) {
+      throw new Error(`${label}: ${base}; settled=${JSON.stringify(grace.res)}`);
+    }
+    throw new Error(`${label}: ${base}`);
   }
   return outcome.data as T;
 }

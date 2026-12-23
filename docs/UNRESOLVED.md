@@ -101,3 +101,17 @@ follow-ups are non-blocking unless stated.
 - **Classification:** In-progress CLI dependency.
 - **Status:** Open during Phase B; `forceUnlock` library function is implemented and tested. TTY requirement/confirmation and CLI wrapper land in Phase F. Non-blocking for Phase B gate only.
 - **Decision:** `log unlock` requires a TTY, prints lock/mutex owner records, asks for confirmation, calls `forceUnlock` (renames both to `*.forced-<nonce>`), then acquires normally and appends `lock.stolen {reason: 'forced'}`. CLI wiring and simulated-TTY tests are Phase F work; `forceUnlock` itself is done.
+
+## M1-04 — T-LOCK-9 macOS hook timeout (residual flake risk)
+
+- **Sources:** `PROJECT_SPEC.md` §15.2 (T-LOCK-9); CI run `51043196019` (macOS), "Timed out waiting for hook \"critical\" (15.7 s)".
+- **Classification:** Suspected platform flake; diagnostic hardening, test not weakened.
+- **Status:** Open (residual risk on macOS); Linux is deterministic and green.
+- **Decision:** Hypothesis was an unreaped (zombie) killed child classified `lock-ambiguous` on macOS. Verified: `spawnDeadPid` already does `forceKill(pid)` **and awaits `waitForExit()`** (the child's `exit` event reaps it) before any contender starts, so the harness cannot leave a zombie. Hardened diagnostics instead of weakening assertions: `waitForHook` timeout messages now include `alive`/`exitCode`/`signal` and stderr; `waitHookOrResult` gives the child a 750 ms grace to settle and appends its result, so a timeout reports the worker's actual `lock failure` code (e.g. `lock-ambiguous`, `lock-held`) when present. If the macOS timeout recurs, the report will carry the failure code and pause point. No test assertion was relaxed.
+
+## M1-05 — Proposed spec erratum: §7.2 must require `-c core.hooksPath=/dev/null`
+
+- **Sources:** `PROJECT_SPEC.md` §7.2; sentinel-script test (Phase A) showed `update-index` ran post-index-change in the sentinel test.
+- **Classification:** Proposed spec erratum (user will apply to the spec).
+- **Status:** Open pending spec edit by the user.
+- **Decision:** §7.2 must also require passing `-c core.hooksPath=/dev/null`, because `git update-index` runs `post-index-change` hooks (which the sentinel proved can fire) unless `core.hooksPath` is redirected. Until the spec text is amended, the implementation and tests already pass `-c core.hooksPath=/dev/null`.
