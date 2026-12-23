@@ -3,9 +3,11 @@ import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
+  renameSync,
   rmSync,
   symlinkSync,
   unlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -192,5 +194,129 @@ describe('tree snapshot identity (spec §7.1, §7.3; §15.2 snapshots)', () => {
     }
     expect(error).toBeInstanceOf(SnapshotError);
     expect((error as SnapshotError).kind).toBe('unmerged');
+  });
+});
+
+describe('snapshot consistency, retries and limits (spec §7.3 steps 4–7, §7.5; §15.2)', () => {
+  /** Backdate a file's mtime so it is outside the 2 s racy window. */
+  function backdate(file: string, seconds = 60): void {
+    const past = new Date(Date.now() - seconds * 1000);
+    utimesSync(file, past, past);
+  }
+
+  it('a file edited on every pass is retried twice and then reported unstable (§7.3 step 7)', () => {
+    const repo = makeRepo('snapshot-unstable-');
+    const file = path.join(repo, 'a.txt');
+    backdate(file);
+    const snapshot = takeSnapshot(repo, {
+      hooks: {
+        afterPass: (attempt) => {
+          writeFileSync(file, `changed ${attempt}\n`);
+        },
+      },
+    });
+    expect(snapshot.meta.consistency.state).toBe('unstable');
+    expect(snapshot.meta.consistency.passes).toBe(3);
+    expect(snapshot.meta.consistency.retries).toBe(2);
+    expect(snapshot.meta.consistency.changedPaths).toContain('a.txt');
+    expect(snapshot.meta.consistency.changedPaths.length).toBeLessThanOrEqual(20);
+  });
+
+  it('a single mid-snapshot edit is caught by the retry and the snapshot ends stable (§7.3 step 7)', () => {
+    const repo = makeRepo('snapshot-retry-once-');
+    const file = path.join(repo, 'a.txt');
+    backdate(file);
+    const snapshot = takeSnapshot(repo, {
+      hooks: {
+        afterPass: (attempt) => {
+          if (attempt === 0) {
+            writeFileSync(file, 'edited once\n');
+          }
+        },
+      },
+    });
+    expect(snapshot.meta.consistency.state).toBe('stable');
+    expect(snapshot.meta.consistency.passes).toBe(2);
+    expect(snapshot.meta.consistency.retries).toBe(1);
+    expect(snapshot.meta.consistency.changedPaths).toEqual([]);
+  });
+
+  it('a rename-over between passes is caught via the inode change (§15.2)', () => {
+    const repo = makeRepo('snapshot-rename-over-');
+    const file = path.join(repo, 'a.txt');
+    const other = path.join(repo, 'other.tmp');
+    backdate(file);
+    const snapshot = takeSnapshot(repo, {
+      hooks: {
+        afterPass: (attempt) => {
+          if (attempt === 0) {
+            writeFileSync(other, 'replacement\n');
+            // rename(2) over the target swaps the inode even for equal sizes.
+            renameSync(other, file);
+          }
+        },
+      },
+    });
+    // Caught: the retry ran (an undetected change would leave retries at 0).
+    expect(snapshot.meta.consistency.retries).toBeGreaterThanOrEqual(1);
+    expect(snapshot.meta.consistency.state).toBe('stable');
+    expect(snapshot.meta.consistency.passes).toBe(snapshot.meta.consistency.retries + 1);
+  });
+
+  it('a touch-only change (mtime, identical content) is accepted without a retry (§7.3 step 6)', () => {
+    const repo = makeRepo('snapshot-touch-');
+    const file = path.join(repo, 'a.txt');
+    backdate(file);
+    const snapshot = takeSnapshot(repo, {
+      hooks: {
+        afterPass: (attempt) => {
+          if (attempt === 0) {
+            const future = new Date(Date.now() + 5_000);
+            utimesSync(file, future, future);
+          }
+        },
+      },
+    });
+    expect(snapshot.meta.consistency.state).toBe('stable');
+    expect(snapshot.meta.consistency.retries).toBe(0);
+    expect(snapshot.meta.consistency.passes).toBe(1);
+    expect(snapshot.meta.consistency.changedPaths).toEqual([]);
+  });
+
+  it('pinned known-undetected limitation: a same-size same-mtime rewrite between passes goes undetected (§7.5, §15.2)', async () => {
+    const repo = makeRepo('snapshot-undetected-');
+    const file = path.join(repo, 'a.txt'); // 'hello\n' — 6 bytes
+    const past = new Date(Date.now() - 60_000);
+    utimesSync(file, past, past);
+    // Let the ctime from backdating age past the 2 s racy window; the racy
+    // re-read is what would otherwise catch the rewrite (§7.3 step 4).
+    await new Promise((resolve) => setTimeout(resolve, 2_200));
+    const before = takeSnapshot(repo);
+    expect(before.meta.consistency.state).toBe('stable');
+    expect(before.meta.consistency.racyFiles).toBe(0);
+
+    const snapshot = takeSnapshot(repo, {
+      hooks: {
+        afterPass: (attempt) => {
+          if (attempt === 0) {
+            // Same byte length (6), content restored to the exact original mtime.
+            writeFileSync(file, 'world\n');
+            utimesSync(file, past, past);
+          }
+        },
+      },
+    });
+    // The limitation is pinned, not hidden: verification reports stable and the
+    // identity still reflects the pre-rewrite bytes (§7.5 "not detected").
+    expect(snapshot.meta.consistency.state).toBe('stable');
+    expect(snapshot.meta.consistency.retries).toBe(0);
+    expect(snapshot.identity.oid).toBe(before.identity.oid);
+  });
+
+  it('files with fresh timestamps are marked racy and re-verified (§7.3 step 4)', () => {
+    const repo = makeRepo('snapshot-racy-');
+    const snapshot = takeSnapshot(repo);
+    expect(snapshot.meta.consistency.state).toBe('stable');
+    expect(snapshot.meta.consistency.racyFiles).toBeGreaterThanOrEqual(1);
   });
 });
