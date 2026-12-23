@@ -71,8 +71,8 @@ gate work. Status legend: ✅ covered, ⚠ partial (exists but needs work),
 | No-two-locks (names) invariant | ✅ | `test/store/lock-mechanics.test.ts` › `rejects re-entrancy and two lock names per process` |
 | Hooks unreachable from CLI/env | ✅ | `test/store/lock-mechanics.test.ts` › `references LockHooks only in src/store/lock.ts and never reads env vars for hooks` |
 | Mutual-exclusion oracle; T-LOCK-1…12 with per-scenario assertions | ✅ | `test/store/lock-interleavings.test.ts` › T-LOCK-1…11 (T-LOCK-12 in `probe.test.ts`) |
-| After each scenario `verifyStream` shows no fork (T-LOCK-11 too) | ❌ | MISSING — `it.todo` at `lock-interleavings.test.ts:549` (M1-01, task 5) |
-| Stress: ≥8 processes, random delays, random `kill -9` over many iterations, no fork | ⚠ | `test/store/lock-stress.test.ts` (8 procs, 5 iters) — strengthen to ≥100 rounds + kills inside critical section/mutex (task 5) |
+| After each scenario `verifyStream` shows no fork (T-LOCK-11 too) | ✅ | `test/store/lock-interleavings.test.ts` › `expectNoFork` called at the end of T-LOCK-1/2/3/4/6/7/8/10/11 and per pause point in T-LOCK-9; negative control `the no-fork assertion detects a real fork…` (fork = duplicate seq, §6.8) proves the assertions are not vacuous (M1-01 closed) |
+| Stress: ≥8 processes, random delays, random `kill -9` over many iterations, no fork | ✅ | `test/store/lock-stress.test.ts` › 8 procs × 16 rounds (≥102 counted rounds), seeded kills at the `afterMutexAcquired` barrier (holding M → forced unlock + `lock-mutex-blocked`), at the `critical` notify (inside the section; stale oracle markers from killed holders are removed, not tripped) and at the idle barrier; oracle 0 trips, `verifyStream` no fork, lock reusable after |
 
 ## Snapshots (Phase E — mostly MISSING)
 

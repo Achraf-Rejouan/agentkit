@@ -4,8 +4,10 @@ import path from 'node:path';
 import { realFsOps } from '../../src/store/fsops.js';
 import { lockPaths, type LockContext, type LockHandle, type LockHooks } from '../../src/store/lock.js';
 import { createRealReaders, serializeLockOwner, type LockOwner, type SysReaders } from '../../src/store/process.js';
-import { ensureDir0700 } from '../../src/store/paths.js';
+import { createLayout, ensureDir0700, ensureRepoDirs, type StoreLayout } from '../../src/store/paths.js';
+import { buildLogRecord, serializeLogLine } from '../../src/store/record.js';
 import { makeTempDir } from './harness.js';
+import { TEST_REPO_ID } from './log-helpers.js';
 
 export interface LockFixture {
   root: string;
@@ -14,6 +16,10 @@ export interface LockFixture {
   paths: ReturnType<typeof lockPaths>;
   ctx: LockContext;
   section: string;
+  layout: StoreLayout;
+  repoId: string;
+  stream: string;
+  streamFile: string;
 }
 
 export function makeLockFixture(
@@ -29,8 +35,23 @@ export function makeLockFixture(
   const root = makeTempDir(prefix);
   const stateRoot = path.join(root, 'state');
   ensureDir0700(stateRoot);
-  ensureDir0700(path.join(stateRoot, 'streams'));
-  const base = path.join(stateRoot, 'streams', overrides.baseName ?? 'session');
+  const layout = createLayout(stateRoot);
+  const repoId = TEST_REPO_ID;
+  ensureRepoDirs(layout, repoId);
+  const stream = overrides.baseName ?? 'session';
+  const base = layout.streamBase(repoId, stream);
+  // Spec §15.2: every lock scenario ends with verifyStream showing no fork,
+  // so each fixture starts from a valid seeded stream.
+  const streamFile = layout.streamPath(repoId, stream);
+  const seed = buildLogRecord({
+    stream,
+    seq: 0,
+    ts: new Date().toISOString(),
+    prev: 'genesis',
+    type: 'event',
+    data: { fixture: 'seed' },
+  });
+  writeFileSync(streamFile, serializeLogLine(seed), { mode: 0o600 });
   const ctx: LockContext = {
     stateRoot,
     fs: overrides.fs ?? realFsOps,
@@ -47,6 +68,10 @@ export function makeLockFixture(
     paths: lockPaths(base),
     ctx,
     section: path.basename(base),
+    layout,
+    repoId,
+    stream,
+    streamFile,
   };
 }
 

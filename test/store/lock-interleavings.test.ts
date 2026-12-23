@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readTrace, realFsOps } from '../../src/store/fsops.js';
@@ -13,6 +13,8 @@ import {
   type LockHandle,
 } from '../../src/store/lock.js';
 import { parseLockOwner, type LockOwner } from '../../src/store/process.js';
+import { buildLogRecord, serializeLogLine } from '../../src/store/record.js';
+import { verifyStream } from '../../src/store/verify.js';
 import { ChildPool, forceKill, readOracleTrips } from '../helpers/harness.js';
 import { lockWorkerResult, makeLockFixture, makeOwnerForPid, readOwnerFile, writeRawLockDir } from '../helpers/lock-helpers.js';
 
@@ -116,6 +118,19 @@ async function waitHookOrResult<T>(
   return outcome.data as T;
 }
 
+/**
+ * Spec §15.2: after each T-LOCK scenario `verifyStream` must show no fork.
+ * The fixture seeds a valid single-record stream before the scenario, so any
+ * corruption, fork or truncation caused by the interleaving fails here.
+ */
+function expectNoFork(fx: ReturnType<typeof makeLockFixture>, label: string): void {
+  const verification = verifyStream(fx.layout, fx.repoId, fx.stream, { skipCache: true });
+  expect(verification.state, `${label}: verifyStream state after the scenario`).toBe('verified');
+  expect(verification.anomaly, `${label}: verifyStream anomaly after the scenario`).toBeUndefined();
+  expect(verification.recordCount, `${label}: recordCount`).toBe(1);
+  expect(verification.trustedThroughSeq, `${label}: trustedThroughSeq`).toBe(0);
+}
+
 describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)', () => {
   it('T-LOCK-1: non-conforming interference after inspection is not renamed', async () => {
     const p = pool();
@@ -151,6 +166,7 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
     expect(renames.some((e) => e.paths[0] === fx.paths.lockPath || e.paths[1]?.includes('.lock.stale-'))).toBe(false);
     expect(existsSync(fx.paths.mutexPath)).toBe(false);
     expect(readOracleTrips(path.join(fx.root, 'oracle'))).toBe(0);
+    expectNoFork(fx, 'T-LOCK-1');
   });
 
   it('T-LOCK-2: non-conforming swap between S2 and S3 is restored and flagged', async () => {
@@ -193,6 +209,7 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
     const trace = readTrace(traceFile);
     expect(trace.some((e) => e.op === 'rename' && e.paths[0] === fx.paths.lockPath && e.paths[1]?.includes('.lock.stale-'))).toBe(true);
     expect(trace.some((e) => e.op === 'rename' && e.paths[1] === fx.paths.lockPath && e.paths[0]?.includes('.lock.stale-'))).toBe(true);
+    expectNoFork(fx, 'T-LOCK-2');
   });
 
   it('T-LOCK-3: a second contender waits on M without mutating P or M and both complete cleanly', async () => {
@@ -243,6 +260,7 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
     }
     expect(readOracleTrips(oracleDir)).toBe(0);
     expect(existsSync(fx.paths.lockPath)).toBe(false);
+    expectNoFork(fx, 'T-LOCK-3');
   });
 
   it('T-LOCK-4: a killed mutex holder blocks acquisitions until forced unlock', async () => {
@@ -285,6 +303,7 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
       expect(lockWorkerResult(cRes.value).outcome).toBe('acquired');
     }
     expect(readOracleTrips(path.join(fx.root, 'oracle'))).toBe(0);
+    expectNoFork(fx, 'T-LOCK-4');
   });
 
   it('T-LOCK-6: release refuses a replaced lock at beforeRelease and reports lock-lost', async () => {
@@ -311,6 +330,7 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
     const after = realFsOps.lstat(fx.paths.lockPath);
     expect(after.ino).toBe(before.ino);
     expect(readFileSync(path.join(fx.paths.lockPath, 'owner.json'))).toEqual(replacement.bytes);
+    expectNoFork(fx, 'T-LOCK-6');
   });
 
   it('T-LOCK-7: replacement after the acquisition rename aborts with lock-ownership-unverified', async () => {
@@ -339,6 +359,7 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
     expect(readOracleTrips(path.join(fx.root, 'oracle'))).toBe(0);
     const touchingP = readTrace(traceFile).filter((e) => e.paths.includes(fx.paths.lockPath));
     expect(touchingP.some((e) => e.op === 'rm')).toBe(false);
+    expectNoFork(fx, 'T-LOCK-7');
   });
 
   it('T-LOCK-9: an ordinary acquirer cannot interleave with any takeover step S2–S4', async () => {
@@ -415,6 +436,7 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
         expect(cv.handle?.owner.pid).toBe(c.child.pid);
       }
       expect(readOracleTrips(oracleDir)).toBe(0);
+      expectNoFork(fx, `T-LOCK-9 ${pausePoint}`);
     }
   });
 
@@ -490,6 +512,7 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
       expect(readTrace(cTrace).some((e) => e.op === 'rename' && e.paths[1]?.includes('.lock.stale-'))).toBe(false);
     }
     expect(readOracleTrips(oracleDir)).toBe(0);
+    expectNoFork(fx, 'T-LOCK-10');
   });
 
   it('T-LOCK-11: pins the documented limitation — overlap occurs once but the pre-write fence stops B', async () => {
@@ -544,9 +567,31 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
     }
     expect(readOracleTrips(oracleDir)).toBe(1);
     expect(existsSync(fx.paths.lockPath)).toBe(false);
+    expectNoFork(fx, 'T-LOCK-11');
   });
 
-  it.todo('T-LOCK-1..12: verifyStream shows no fork after each scenario (spec §15.2; Phase C)');
+  it('the no-fork assertion detects a real fork (negative control for the T-LOCK-1..11 verifyStream checks)', () => {
+    const fx = makeLockFixture('tlock-fork-');
+    expectNoFork(fx, 'seeded fixture');
+    // Spec §6.8: fork = duplicate seq. Append a divergent record that shares
+    // seq 0 with the seed; the verifier must report the fork, proving the
+    // per-scenario assertions above are not vacuous.
+    const divergent = buildLogRecord({
+      stream: fx.stream,
+      seq: 0,
+      ts: new Date(Date.now() + 1000).toISOString(),
+      prev: 'genesis',
+      type: 'event',
+      data: { divergent: true },
+    });
+    appendFileSync(fx.streamFile, serializeLogLine(divergent));
+    const verification = verifyStream(fx.layout, fx.repoId, fx.stream, { skipCache: true });
+    expect(verification.state).toBe('corrupt');
+    expect(verification.anomaly?.kind).toBe('fork');
+    expect(verification.anomaly?.atSeq).toBe(0);
+    expect(verification.anomaly?.branchHeads).toHaveLength(2);
+    expect(verification.trustedThroughSeq).toBe(-1);
+  });
 
   it('T-LOCK-8: the post-write fence detects a concurrent append (size mismatch)', async () => {
     const fx = makeLockFixture('tlock8-');
@@ -573,5 +618,6 @@ describe('deterministic lock interleavings (spec §15.2 T-LOCK-1 … T-LOCK-12)'
       await releaseLock(handle, fx.ctx);
       resetHeldLocksForTests();
     }
+    expectNoFork(fx, 'T-LOCK-8');
   });
 });

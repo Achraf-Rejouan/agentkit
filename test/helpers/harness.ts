@@ -73,6 +73,7 @@ export class ChildHandle<T = unknown> {
   readonly stderrChunks: Buffer[] = [];
   private readonly hookWaiters = new Map<string, Array<(data: unknown) => void>>();
   private readonly hookSeen = new Map<string, unknown[]>();
+  private readonly hookListeners = new Map<string, Array<(data: unknown) => void>>();
   private resultResolve!: (result: ChildResult<T> | ChildFailure) => void;
   readonly result: Promise<ChildResult<T> | ChildFailure>;
   readonly exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
@@ -99,6 +100,12 @@ export class ChildHandle<T = unknown> {
     this.child.on('message', (message: unknown) => {
       const msg = message as { type?: string; name?: string; data?: unknown; value?: unknown; message?: string; stack?: string };
       if (msg.type === 'hook') {
+        const listeners = this.hookListeners.get(msg.name ?? '');
+        if (listeners !== undefined) {
+          for (const listener of [...listeners]) {
+            listener(msg.data);
+          }
+        }
         const waiters = this.hookWaiters.get(msg.name ?? '');
         if (waiters !== undefined && waiters.length > 0) {
           const waiter = waiters.shift()!;
@@ -161,6 +168,26 @@ export class ChildHandle<T = unknown> {
       });
       this.hookWaiters.set(name, waiters);
     });
+  }
+
+  /**
+   * Persistent hook listener: fires for every message of `name`, without the
+   * FIFO waiter/queue bookkeeping of `waitForHook`. Returns an unsubscribe
+   * function. Used by stress tests that must observe notify-mode hooks whose
+   * occurrences are not known in advance (e.g. a `critical` notify that is
+   * skipped on a failed acquisition).
+   */
+  onHook(name: string, listener: (data: unknown) => void): () => void {
+    const listeners = this.hookListeners.get(name) ?? [];
+    listeners.push(listener);
+    this.hookListeners.set(name, listeners);
+    return () => {
+      const current = this.hookListeners.get(name) ?? [];
+      const index = current.indexOf(listener);
+      if (index >= 0) {
+        current.splice(index, 1);
+      }
+    };
   }
 
   async resume(): Promise<void> {
