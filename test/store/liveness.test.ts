@@ -359,3 +359,124 @@ describe('ownerLiveness classification table (spec §6.4.2)', () => {
     }
   }, 15_000);
 });
+
+describe('darwin liveness safety — never pid-reused (spec §6.4.2; injected readers)', () => {
+  it('mismatched identity, unreadable ps output and exit between checks are ambiguous, never pid-reused', () => {
+    const self = { pid: 1, host: 'host-a', platform: 'darwin' as const };
+    const macOwner = owner({
+      pidNs: undefined,
+      identity: { kind: 'darwin', startMs: 1_000_000 },
+    });
+    const mac = (overrides: Partial<LivenessReaders> = {}): LivenessReaders =>
+      readers({
+        platform: () => 'darwin',
+        self: () => self,
+        kill0: () => 'exists',
+        readIdentity: () => ({ kind: 'darwin', startMs: 1_000_000 }),
+        ...overrides,
+      });
+
+    const cases: Array<{
+      name: string;
+      owner: LockOwner;
+      readers: LivenessReaders;
+      expected: string;
+    }> = [
+      {
+        // Owner identity recorded on another platform kind observed on darwin.
+        name: 'owner identity kind linux on darwin (kind mismatch)',
+        owner: owner({
+          pidNs: undefined,
+          identity: { kind: 'linux', bootId: 'boot-a', startTicks: '100' },
+        }),
+        readers: mac(),
+        expected: 'ambiguous',
+      },
+      {
+        name: 'owner darwin, current identity kind linux',
+        owner: macOwner,
+        readers: mac({
+          readIdentity: () => ({ kind: 'linux', bootId: 'boot-a', startTicks: '100' }),
+        }),
+        expected: 'ambiguous',
+      },
+      {
+        name: 'darwin start time differs beyond 5 s',
+        owner: macOwner,
+        readers: mac({ readIdentity: () => ({ kind: 'darwin', startMs: 9_000_000 }) }),
+        expected: 'ambiguous',
+      },
+      {
+        name: 'unreadable ps output / no identity read',
+        owner: macOwner,
+        readers: mac({ readIdentity: () => null }),
+        expected: 'ambiguous',
+      },
+      {
+        name: 'process exited between kill(0) and identity read',
+        owner: macOwner,
+        readers: mac({ kill0: () => 'exists', readIdentity: () => null }),
+        expected: 'ambiguous',
+      },
+      {
+        name: 'owner identity null on darwin',
+        owner: owner({ pidNs: undefined, identity: null }),
+        readers: mac(),
+        expected: 'ambiguous',
+      },
+      {
+        name: 'kill(0) error on darwin',
+        owner: macOwner,
+        readers: mac({ kill0: () => 'error' }),
+        expected: 'ambiguous',
+      },
+      {
+        name: 'ESRCH on darwin is dead',
+        owner: macOwner,
+        readers: mac({ kill0: () => 'esrch' }),
+        expected: 'dead',
+      },
+      {
+        name: 'matching identity within 5 s on darwin is live',
+        owner: macOwner,
+        readers: mac(),
+        expected: 'live',
+      },
+    ];
+
+    for (const c of cases) {
+      const result = ownerLiveness(c.owner, c.readers);
+      expect(result, c.name).toBe(c.expected);
+      expect(result, c.name).not.toBe('pid-reused');
+    }
+
+    // Exhaustive grid on darwin: the only possible classifications are
+    // live, dead or ambiguous — never pid-reused (and no foreign here).
+    const ownerIdentities: Array<LockOwner['identity']> = [
+      null,
+      { kind: 'darwin', startMs: 1_000_000 },
+      { kind: 'linux', bootId: 'boot-a', startTicks: '100' },
+    ];
+    const reads: Array<ProcIdentity | null> = [
+      null,
+      { kind: 'darwin', startMs: 1_000_000 },
+      { kind: 'darwin', startMs: 1_000_001 },
+      { kind: 'darwin', startMs: 1_005_001 },
+      { kind: 'darwin', startMs: 5_000_000 },
+      { kind: 'linux', bootId: 'boot-a', startTicks: '100' },
+      { kind: 'linux', bootId: 'boot-b', startTicks: '100' },
+    ];
+    const killResults: Array<'exists' | 'esrch' | 'error'> = ['exists', 'esrch', 'error'];
+    for (const identity of ownerIdentities) {
+      for (const read of reads) {
+        for (const kill0 of killResults) {
+          const result = ownerLiveness(owner({ pidNs: undefined, identity }), mac({
+            kill0: () => kill0,
+            readIdentity: () => read,
+          }));
+          expect(['live', 'dead', 'ambiguous']).toContain(result);
+        }
+      }
+    }
+  });
+});
