@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
+  appendFileSync,
   chmodSync,
   mkdirSync,
   mkdtempSync,
@@ -464,5 +465,95 @@ describe('index identity semantics (spec §7.4; §15.2 rows 990–991)', () => {
       }
     }
     rmSync(inherited, { force: true });
+  });
+});
+
+describe('configuration and ignore-rule identity (spec §15.2 rows 988, 992)', () => {
+  it('editing .agentkit/config.yml changes identity; XDG state never does (row 988)', () => {
+    const repo = makeRepo('snapshot-config-');
+    mkdirSync(path.join(repo, '.agentkit'));
+    const config = path.join(repo, '.agentkit', 'config.yml');
+    writeFileSync(config, 'version: 1\n');
+    const baseline = takeSnapshot(repo);
+    expect(baseline.identity.oid).toMatch(/^[0-9a-f]{40}$/);
+
+    // The committed configuration participates in the selected set.
+    writeFileSync(config, 'version: 2\n');
+    const edited = takeSnapshot(repo);
+    expect(edited.identity.oid).not.toBe(baseline.identity.oid);
+    expect(edited.meta.selection.ignoreDigest).toEqual(baseline.meta.selection.ignoreDigest);
+
+    // AgentKit state living in XDG is outside the repository: never identity.
+    const stateFile = path.join(process.env.XDG_STATE_HOME!, 'agentkit', 'state.json');
+    mkdirSync(path.dirname(stateFile), { recursive: true });
+    writeFileSync(stateFile, '{"seq":1}\n');
+    const withXdgState = takeSnapshot(repo);
+    expect(withXdgState.identity.oid).toBe(edited.identity.oid);
+    expect(withXdgState.meta.selection.ignoreDigest).toEqual(
+      edited.meta.selection.ignoreDigest,
+    );
+    writeFileSync(stateFile, '{"seq":2}\n');
+    expect(takeSnapshot(repo).identity.oid).toBe(edited.identity.oid);
+  });
+
+  it('core.fileMode=false pins tracked modes to the index (row 988 config identity)', () => {
+    const repo = makeRepo('snapshot-filemode-');
+    const file = path.join(repo, 'a.txt');
+    const committed = takeSnapshot(repo).identity.oid;
+
+    git(repo, ['config', 'core.fileMode', 'false']);
+    chmodSync(file, 0o755);
+    // The mode is taken from the index, not from stat: identity unchanged.
+    expect(takeSnapshot(repo).identity.oid).toBe(committed);
+
+    git(repo, ['config', 'core.fileMode', 'true']);
+    // With fileMode honoured, the same chmod alters identity.
+    expect(takeSnapshot(repo).identity.oid).not.toBe(committed);
+    chmodSync(file, 0o644);
+    expect(takeSnapshot(repo).identity.oid).toBe(committed);
+  });
+
+  it('an ignore pattern matching nothing changes ignoreDigest but not identity (row 992)', () => {
+    const repo = makeRepo('snapshot-ignore-noop-');
+    const baseline = takeSnapshot(repo);
+
+    appendFileSync(path.join(repo, '.git', 'info', 'exclude'), 'nomatch-*.xyz\n');
+    const noop = takeSnapshot(repo);
+    expect(noop.identity.oid).toBe(baseline.identity.oid);
+    expect(noop.meta.selection.ignoreDigest).not.toEqual(baseline.meta.selection.ignoreDigest);
+
+    // The same for the XDG global excludes file (core.excludesFile default).
+    const xdgIgnore = path.join(process.env.XDG_CONFIG_HOME!, 'git', 'ignore');
+    mkdirSync(path.dirname(xdgIgnore), { recursive: true });
+    writeFileSync(xdgIgnore, 'alsonomatch-*.abc\n');
+    const noopGlobal = takeSnapshot(repo);
+    expect(noopGlobal.identity.oid).toBe(baseline.identity.oid);
+    expect(noopGlobal.meta.selection.ignoreDigest).not.toEqual(
+      noop.meta.selection.ignoreDigest,
+    );
+  });
+
+  it('an ignore pattern matching a file changes identity (row 992)', () => {
+    const repo = makeRepo('snapshot-ignore-match-');
+    writeFileSync(path.join(repo, 'data.txt'), 'payload\n');
+    const baseline = takeSnapshot(repo);
+    expect(baseline.meta.selection.untrackedCount).toBe(1);
+
+    // The XDG global excludes file hides the untracked file: leaves the set.
+    const xdgIgnore = path.join(process.env.XDG_CONFIG_HOME!, 'git', 'ignore');
+    mkdirSync(path.dirname(xdgIgnore), { recursive: true });
+    writeFileSync(xdgIgnore, 'data.txt\n');
+    const hidden = takeSnapshot(repo);
+    expect(hidden.identity.oid).not.toBe(baseline.identity.oid);
+    expect(hidden.meta.selection.untrackedCount).toBe(0);
+    expect(hidden.meta.selection.ignoreDigest).not.toEqual(baseline.meta.selection.ignoreDigest);
+
+    // .git/info/exclude hiding an already-visible file behaves identically.
+    rmSync(xdgIgnore);
+    appendFileSync(path.join(repo, '.git', 'info', 'exclude'), 'data.txt\n');
+    const hiddenLocal = takeSnapshot(repo);
+    expect(hiddenLocal.identity.oid).not.toBe(baseline.identity.oid);
+    expect(hiddenLocal.meta.selection.untrackedCount).toBe(0);
+    expect(hiddenLocal.identity.oid).toBe(hidden.identity.oid);
   });
 });
