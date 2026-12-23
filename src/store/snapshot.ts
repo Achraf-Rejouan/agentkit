@@ -30,6 +30,12 @@ export interface SnapshotMeta {
     nestedRepos: string[];
     partialPaths: string[];
     sparse: boolean;
+    /**
+     * M1-08 proposed spec erratum (purely additive optional field): tracked
+     * gitlink paths whose hardened `git -C <path> rev-parse HEAD` differs
+     * from the index gitlink oid or cannot be resolved. Omitted when none.
+     */
+    moved?: string[];
   };
   flags: { conflicted: boolean; operation?: 'merge' | 'rebase' | 'cherry-pick' | 'bisect' };
   consistency: Consistency;
@@ -285,6 +291,32 @@ function enumerate(ctx: RepoContext, indexFile?: string): Enumeration {
     }
   }
   return { tracked, stages, untracked, nestedRepos, sparseFlag };
+}
+
+/**
+ * §7.4 prose ("plus `moved` if `git -C sub rev-parse HEAD` (hardened) differs
+ * from the index entry"): the `moved` marker has no home in the frozen type
+ * sketch — proposed additive erratum M1-08 (`coverage.moved?: string[]`).
+ * Unresolvable HEAD (missing/corrupt submodule gitdir) is also reported as
+ * moved: its match against the recorded gitlink cannot be established.
+ */
+function computeMoved(ctx: RepoContext, en: Enumeration): string[] | undefined {
+  const moved: string[] = [];
+  for (const [rel, entry] of en.tracked) {
+    if (entry.mode !== '160000') {
+      continue;
+    }
+    const head = runGit(['rev-parse', 'HEAD'], {
+      cwd: path.join(ctx.toplevel, rel),
+      allowFailure: true,
+      timeoutMs: 2000,
+    });
+    const oid = head.status === 0 ? head.stdout.toString('utf8').trim() : '';
+    if (oid !== entry.oid) {
+      moved.push(rel);
+    }
+  }
+  return moved.length === 0 ? undefined : moved.sort();
 }
 
 function detectOperation(gitDir: string): SnapshotMeta['flags']['operation'] {
@@ -737,11 +769,13 @@ export function takeSnapshot(repoRoot: string, options: SnapshotOptions = {}): T
 
   const en0 = enumerate(ctx, indexFile);
   const gitlinkCount = [...en0.tracked.values()].filter((e) => e.mode === '160000').length;
+  const moved = computeMoved(ctx, en0);
   const coverage: SnapshotMeta['coverage'] = {
     submodules: gitlinkCount > 0 ? 'gitlink-only' : 'none',
     nestedRepos: en0.nestedRepos,
     partialPaths: [],
     sparse: en0.sparseFlag || configValue(ctx.toplevel, 'core.sparseCheckout') === 'true',
+    ...(moved !== undefined ? { moved } : {}),
   };
   const conflicted = [...en0.tracked.values()].some((e) => e.unmerged);
   if (kind === 'index-tree' && conflicted) {

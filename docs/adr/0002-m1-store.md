@@ -259,8 +259,12 @@ cache verification, repair/prune, and tree snapshots.
    `ls-files -o` (git's own output); `submodules: 'gitlink-only'` when any
    index entry has mode `160000` (pointer oid only, no recursion); `sparse`
    = `core.sparseCheckout = true` **or** any `ls-files -v` tag `S`
-   (skip-worktree). The `moved` marker of §7.4 prose is **not** implemented —
-   no home in the frozen type: UNRESOLVED M1-08.
+   (skip-worktree). The `moved` marker of §7.4 prose is implemented as the
+   purely additive optional field `coverage.moved?: string[]` (sorted
+   tracked gitlink paths whose hardened `git -C <path> rev-parse HEAD`
+   differs from the index oid or cannot be resolved; omitted when none;
+   nested untracked repos stay in `nestedRepos` only). Proposed spec erratum
+   M1-08 — identity never depends on `moved`.
 8. **`ignoreDigest`** = `hash()` of a canonical object
    `{exclude, excludesFile, gitignores}`: blob digest of
    `<commonDir>/info/exclude` (or `absent`), blob digest of

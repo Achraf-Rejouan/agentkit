@@ -557,3 +557,58 @@ describe('configuration and ignore-rule identity (spec §15.2 rows 988, 992)', (
     expect(hiddenLocal.identity.oid).toBe(hidden.identity.oid);
   });
 });
+
+describe('coverage.moved — submodule HEAD label (spec §7.4 prose; proposed erratum M1-08)', () => {
+  function repoWithSubmodule(prefix: string): { repo: string; subDir: string } {
+    const repo = makeRepo(prefix);
+    const ext = path.join(path.dirname(repo), 'ext');
+    mkdirSync(ext);
+    git(ext, ['init', '-q', '-b', 'main']);
+    writeFileSync(path.join(ext, 'inner.txt'), 'v1\n');
+    git(ext, ['add', 'inner.txt']);
+    git(ext, ['commit', '-q', '-m', 'v1']);
+    git(repo, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', ext, 'sub']);
+    git(repo, ['commit', '-q', '-m', 'add submodule']);
+    return { repo, subDir: path.join(repo, 'sub') };
+  }
+
+  it('reports moved when the submodule HEAD differs from the index gitlink, without changing identity', () => {
+    const { repo, subDir } = repoWithSubmodule('snapshot-moved-');
+    const clean = takeSnapshot(repo);
+    expect(clean.meta.coverage.submodules).toBe('gitlink-only');
+    expect(clean.meta.coverage.moved).toBeUndefined();
+
+    writeFileSync(path.join(subDir, 'inner.txt'), 'v2\n');
+    git(subDir, ['commit', '-q', '-am', 'v2']);
+    const movedRaw = takeSnapshot(repo);
+    expect(movedRaw.meta.coverage.moved).toEqual(['sub']);
+    // Gitlink pointer only: the moved checkout is a coverage label, not identity.
+    expect(movedRaw.identity.oid).toBe(clean.identity.oid);
+    expect(takeSnapshot(repo, { kind: 'index-tree' }).meta.coverage.moved).toEqual(['sub']);
+
+    // Returning the submodule HEAD to the recorded gitlink clears moved.
+    git(subDir, ['checkout', '-q', 'HEAD~1']);
+    expect(takeSnapshot(repo).meta.coverage.moved).toBeUndefined();
+  });
+
+  it('reports moved when the submodule HEAD cannot be resolved (unreadable metadata)', () => {
+    const { repo, subDir } = repoWithSubmodule('snapshot-moved-unresolve-');
+    // Corrupt the submodule gitdir pointer: rev-parse cannot resolve HEAD.
+    writeFileSync(path.join(subDir, '.git'), 'gitdir: /nonexistent/submodule-gitdir\n');
+    const snap = takeSnapshot(repo);
+    expect(snap.meta.coverage.moved).toEqual(['sub']);
+  });
+
+  it('nested untracked repositories are listed in nestedRepos, never in moved', () => {
+    const repo = makeRepo('snapshot-nested-moved-');
+    const nested = path.join(repo, 'nested');
+    mkdirSync(nested);
+    git(nested, ['init', '-q', '-b', 'main']);
+    writeFileSync(path.join(nested, 'x.txt'), 'x\n');
+    git(nested, ['add', 'x.txt']);
+    git(nested, ['commit', '-q', '-m', 'x']);
+    const snap = takeSnapshot(repo);
+    expect(snap.meta.coverage.nestedRepos).toContain('nested');
+    expect(snap.meta.coverage.moved).toBeUndefined();
+  });
+});
