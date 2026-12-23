@@ -431,6 +431,53 @@ function randomHash(rng: () => number): Hash {
   return `sha256:${hex}`;
 }
 
+describe('instrumented parser scope (spec §6.8)', () => {
+  it('verifyStream reports only stream lines to onParseLine, never ledger lines', () => {
+    const fx = makeLogFixture('parse-scope-');
+    const stream = buildChain('session', [{ data: { n: 0 } }, { data: { n: 1 } }]);
+    writeStream(fx, 'session', stream);
+    // A ledger with more records than the stream must not leak parse events.
+    writeLedger(
+      fx,
+      buildLedgerChain([
+        { stream: 'session', seq: 0, head: stream[0]!.hash as Hash },
+        { stream: 'other', seq: 7, head: WRONG_HASH },
+        { stream: 'other2', seq: 8, head: WRONG_HASH },
+      ]),
+    );
+    const parsed: ParseLineEvent[] = [];
+    verifyStream(fx.layout, fx.repoId, 'session', {
+      onParseLine: (event) => parsed.push(event),
+    });
+    const bytes = readFileSync(fx.layout.streamPath(fx.repoId, 'session'));
+    const offsets = lineOffsets(bytes);
+    for (const event of parsed) {
+      expect(event.byteOffset).toBeLessThan(bytes.length);
+      expect(offsets).toContain(event.byteOffset);
+      expect(bytes.subarray(event.byteOffset, event.byteOffset + event.bytes.length).equals(event.bytes)).toBe(true);
+    }
+    expect(parsed.map((e) => e.index)).toEqual([0, 1]);
+  });
+
+  it('verifyStream on the ledger stream itself reports only ledger lines', () => {
+    const fx = makeLogFixture('parse-scope-ledger-');
+    const stream = buildChain('session', [{ data: { n: 0 } }]);
+    writeStream(fx, 'session', stream);
+    writeLedger(
+      fx,
+      buildLedgerChain([{ stream: 'session', seq: 0, head: stream[0]!.hash as Hash }]),
+    );
+    const parsed: ParseLineEvent[] = [];
+    verifyStream(fx.layout, fx.repoId, '_ledger', {
+      onParseLine: (event) => parsed.push(event),
+    });
+    const ledgerBytes = readFileSync(fx.layout.ledgerPath(fx.repoId));
+    const offsets = lineOffsets(ledgerBytes);
+    expect(parsed.map((e) => e.byteOffset)).toEqual(offsets);
+    expect(parsed.every((e) => e.kind === 'suffix' || e.kind === 'prefix-checkpoint')).toBe(true);
+  });
+});
+
 describe('warm/cold equivalence property test (spec §6.8, §15.2)', () => {
   it('returns the same StreamVerification for random streams, checkpoints and mutations', () => {
     const fx = makeLogFixture('cache-property-');

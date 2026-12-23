@@ -65,6 +65,28 @@ describe('sha256 over bytes and streaming hasher', () => {
     expect(() => finalized.digest()).toThrow(/finalized/);
   });
 
+  it('sha256Hasher.copy() forks an independent state without finalizing the original', () => {
+    const base = createSha256Hasher();
+    base.update('hello ');
+    const fork = base.copy();
+    base.update('world');
+    expect(base.digest()).toBe(sha256Bytes(Buffer.from('hello world')));
+    expect(fork.digest()).toBe(sha256Bytes(Buffer.from('hello ')));
+    const multi = createSha256Hasher();
+    multi.update('abc');
+    const forkA = multi.copy();
+    const forkB = multi.copy();
+    forkA.update('def');
+    expect(forkA.digest()).toBe(sha256Bytes(Buffer.from('abcdef')));
+    expect(forkB.digest()).toBe(sha256Bytes(Buffer.from('abc')));
+    expect(multi.digest()).toBe(sha256Bytes(Buffer.from('abc')));
+    const finalized = createSha256Hasher();
+    finalized.digest();
+    expect(() => finalized.copy()).toThrow(/finalized/);
+    const forkOfFork = createSha256Hasher().copy();
+    expect(forkOfFork.digest()).toBe(sha256Bytes(Buffer.from('')));
+  });
+
   it('computes sha1 and sha256 hex for git blob oids', () => {
     // printf 'hello world' | sha1sum; printf 'hello world' | sha256sum
     const bytes = Buffer.from('hello world');
