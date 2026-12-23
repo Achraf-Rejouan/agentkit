@@ -320,3 +320,149 @@ describe('snapshot consistency, retries and limits (spec §7.3 steps 4–7, §7.
     expect(snapshot.meta.consistency.racyFiles).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe('index identity semantics (spec §7.4; §15.2 rows 990–991)', () => {
+  it('index-tree reflects the staged tree and stagedMatchesWorktree flags differences (§7.4)', () => {
+    const repo = makeRepo('snapshot-staged-');
+    const staged = takeSnapshot(repo, { kind: 'index-tree' });
+    expect(staged.identity.kind).toBe('index-tree');
+    expect(staged.meta.stagedMatchesWorktree).toBe(true);
+    // The index identity equals the HEAD tree for a clean checkout (the
+    // identity is the staged tree; §7.1 kinds stay distinct from worktree-raw).
+    expect(takeSnapshot(repo, { kind: 'index-tree' }).identity.oid).toBe(staged.identity.oid);
+
+    writeFileSync(path.join(repo, 'a.txt'), 'worktree edit\n');
+    const dirty = takeSnapshot(repo, { kind: 'index-tree' });
+    // The index is unchanged by a worktree edit: identity stable…
+    expect(dirty.identity.oid).toBe(staged.identity.oid);
+    // …but the flag records that staged content no longer matches the worktree.
+    expect(dirty.meta.stagedMatchesWorktree).toBe('differs');
+
+    git(repo, ['add', 'a.txt']);
+    expect(takeSnapshot(repo, { kind: 'index-tree' }).meta.stagedMatchesWorktree).toBe(true);
+    expect(takeSnapshot(repo, { kind: 'index-tree' }).identity.oid).not.toBe(staged.identity.oid);
+  });
+
+  it('an unmerged index makes index-tree fail while worktree-raw still succeeds (§7.4)', () => {
+    const repo = makeRepo('snapshot-conflict2-');
+    git(repo, ['checkout', '-q', '-b', 'side']);
+    writeFileSync(path.join(repo, 'a.txt'), 'side\n');
+    git(repo, ['commit', '-q', '-am', 'side']);
+    git(repo, ['checkout', '-q', 'main']);
+    writeFileSync(path.join(repo, 'a.txt'), 'main\n');
+    git(repo, ['commit', '-q', '-am', 'main']);
+    expect(() => git(repo, ['merge', 'side'])).toThrow();
+
+    const raw = takeSnapshot(repo, { kind: 'worktree-raw' });
+    expect(raw.meta.flags.conflicted).toBe(true);
+
+    let caught: unknown;
+    try {
+      takeSnapshot(repo, { kind: 'index-tree' });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(SnapshotError);
+    expect((caught as SnapshotError).kind).toBe('unmerged');
+
+    // Completing the merge clears the conflict: index-tree succeeds again.
+    writeFileSync(path.join(repo, 'a.txt'), 'resolved\n');
+    git(repo, ['add', 'a.txt']);
+    git(repo, ['commit', '-q', '-am', 'merge']);
+    expect(takeSnapshot(repo, { kind: 'index-tree' }).meta.flags.conflicted).toBe(false);
+  });
+
+  it('sparse checkouts are labelled in coverage (§7.4)', () => {
+    const repo = makeRepo('snapshot-sparse-');
+    git(repo, ['sparse-checkout', 'set', '--no-cone', 'a.txt']);
+    try {
+      const snap = takeSnapshot(repo);
+      expect(snap.meta.coverage.sparse).toBe(true);
+      expect(snap.identity.oid).toMatch(/^[0-9a-f]{40}$/);
+    } finally {
+      git(repo, ['sparse-checkout', 'disable']);
+    }
+    expect(takeSnapshot(repo).meta.coverage.sparse).toBe(false);
+  });
+
+  it('nested repositories are labelled as coverage (§7.4); gitlinks are gitlink-only (§7.1)', () => {
+    const repo = makeRepo('snapshot-nested-');
+    const nested = path.join(repo, 'nested');
+    mkdirSync(nested);
+    git(nested, ['init', '-q', '-b', 'main']);
+    writeFileSync(path.join(nested, 'x.txt'), 'x\n');
+    const snap = takeSnapshot(repo);
+    expect(snap.meta.coverage.nestedRepos).toContain('nested');
+    expect(snap.meta.coverage.submodules).toBe('none');
+    expect(snap.identity.oid).toMatch(/^[0-9a-f]{40}$/);
+
+    // A gitlink is recorded gitlink-only (the pointer oid, not the contents).
+    const sub = path.join(repo, 'sub');
+    mkdirSync(sub);
+    git(sub, ['init', '-q', '-b', 'main']);
+    writeFileSync(path.join(sub, 'inner.txt'), 'inner\n');
+    git(sub, ['add', 'inner.txt']);
+    git(sub, ['commit', '-q', '-m', 'sub']);
+    git(repo, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', './sub', 'sub']);
+    const withSub = takeSnapshot(repo);
+    expect(withSub.meta.coverage.submodules).toBe('gitlink-only');
+    expect(withSub.identity.oid).not.toBe(snap.identity.oid);
+  });
+
+  it('in-progress operations are flagged from git-dir state (§7.4)', () => {
+    const repo = makeRepo('snapshot-operation-');
+    expect(takeSnapshot(repo).meta.flags.operation).toBeUndefined();
+
+    git(repo, ['checkout', '-q', '-b', 'side']);
+    writeFileSync(path.join(repo, 'a.txt'), 'side\n');
+    git(repo, ['commit', '-q', '-am', 'side']);
+    git(repo, ['checkout', '-q', 'main']);
+    writeFileSync(path.join(repo, 'a.txt'), 'main\n');
+    git(repo, ['commit', '-q', '-am', 'main']);
+    expect(() => git(repo, ['merge', 'side'])).toThrow();
+    try {
+      expect(takeSnapshot(repo).meta.flags.operation).toBe('merge');
+      // The worktree identity still resolves during the operation (§7.3).
+      expect(takeSnapshot(repo).identity.oid).toMatch(/^[0-9a-f]{40}$/);
+    } finally {
+      git(repo, ['merge', '--abort']);
+    }
+    expect(takeSnapshot(repo).meta.flags.operation).toBeUndefined();
+  });
+
+  it('inherits GIT_INDEX_FILE from the environment (pre-commit context, §7.4)', () => {
+    const repo = makeRepo('snapshot-indexfile-');
+    // The real index still holds the committed content; only the inherited
+    // index receives the edit — exactly what a pre-commit hook's env implies.
+    writeFileSync(path.join(repo, 'a.txt'), 'worktree edit\n');
+    const inherited = path.join(repo, '.staged-index');
+    execFileSync('git', ['update-index', '--add', 'a.txt'], {
+      cwd: repo,
+      env: { ...process.env, GIT_INDEX_FILE: inherited },
+    });
+
+    const previous = process.env.GIT_INDEX_FILE;
+    process.env.GIT_INDEX_FILE = inherited;
+    try {
+      const snap = takeSnapshot(repo, { kind: 'index-tree' });
+      // The inherited index holds the staged edit: distinct from the real index.
+      const realIndex = takeSnapshot(repo, {
+        kind: 'index-tree',
+        indexFile: path.join(repo, '.git', 'index'),
+      });
+      expect(snap.identity.oid).not.toBe(realIndex.identity.oid);
+      expect(snap.meta.stagedMatchesWorktree).toBe(true);
+      // The worktree-raw identity is unaffected by index inheritance.
+      expect(takeSnapshot(repo, { kind: 'worktree-raw' }).identity.oid).toMatch(
+        /^[0-9a-f]{40}$/,
+      );
+    } finally {
+      if (previous === undefined) {
+        delete process.env.GIT_INDEX_FILE;
+      } else {
+        process.env.GIT_INDEX_FILE = previous;
+      }
+    }
+    rmSync(inherited, { force: true });
+  });
+});

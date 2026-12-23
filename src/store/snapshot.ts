@@ -234,9 +234,10 @@ function parseIndexLines(out: Buffer): IndexEntry[] {
 }
 
 /** L1/L2 enumeration (§7.3 step 2 / step 6). */
-function enumerate(ctx: RepoContext): Enumeration {
+function enumerate(ctx: RepoContext, indexFile?: string): Enumeration {
+  const indexOpt = indexFile !== undefined ? { indexFile } : {};
   const stages = parseIndexLines(
-    runGit(['ls-files', '-z', '-s'], { cwd: ctx.toplevel }).stdout,
+    runGit(['ls-files', '-z', '-s'], { cwd: ctx.toplevel, ...indexOpt }).stdout,
   );
   const tracked = new Map<string, { mode: string; oid: string; unmerged: boolean; stage: number }>();
   for (const entry of stages) {
@@ -254,8 +255,10 @@ function enumerate(ctx: RepoContext): Enumeration {
   }
   const untracked: string[] = [];
   const nestedRepos: string[] = [];
-  const out = runGit(['ls-files', '-z', '-o', '--exclude-standard'], { cwd: ctx.toplevel })
-    .stdout;
+  const out = runGit(['ls-files', '-z', '-o', '--exclude-standard'], {
+    cwd: ctx.toplevel,
+    ...indexOpt,
+  }).stdout;
   for (const entry of out.toString('utf8').split('\0')) {
     if (entry.length === 0) {
       continue;
@@ -267,7 +270,11 @@ function enumerate(ctx: RepoContext): Enumeration {
     }
   }
   let sparseFlag = false;
-  const verbose = runGit(['ls-files', '-z', '-v'], { cwd: ctx.toplevel, allowFailure: true });
+  const verbose = runGit(['ls-files', '-z', '-v'], {
+    cwd: ctx.toplevel,
+    allowFailure: true,
+    ...indexOpt,
+  });
   if (verbose.status === 0) {
     for (const line of verbose.stdout.toString('utf8').split('\0')) {
       const match = /^([A-Za-z])[\t ]/.exec(line);
@@ -587,8 +594,9 @@ function verifyWorktree(
   ctx: RepoContext,
   en1: Enumeration,
   build: WorktreeBuild,
+  indexFile: string | undefined,
 ): VerifyResult {
-  const en2 = enumerate(ctx);
+  const en2 = enumerate(ctx, indexFile);
   const changed = new Set<string>();
 
   const keys1 = new Set([...en1.untracked, ...en1.tracked.keys()]);
@@ -678,7 +686,7 @@ function verifyIndex(
   identity: TreeIdentity,
   indexFile: string | undefined,
 ): VerifyResult {
-  const en2 = enumerate(ctx);
+  const en2 = enumerate(ctx, indexFile);
   const changed = new Set<string>();
   const mapOf = (en: Enumeration): Map<string, string> => {
     const map = new Map<string, string>();
@@ -727,7 +735,7 @@ export function takeSnapshot(repoRoot: string, options: SnapshotOptions = {}): T
   const startMs = Date.now();
   const indexFile = options.indexFile ?? process.env.GIT_INDEX_FILE;
 
-  const en0 = enumerate(ctx);
+  const en0 = enumerate(ctx, indexFile);
   const gitlinkCount = [...en0.tracked.values()].filter((e) => e.mode === '160000').length;
   const coverage: SnapshotMeta['coverage'] = {
     submodules: gitlinkCount > 0 ? 'gitlink-only' : 'none',
@@ -759,7 +767,7 @@ export function takeSnapshot(repoRoot: string, options: SnapshotOptions = {}): T
       if (attempt > 0) {
         sleepSync(RETRY_DELAY_MS);
       }
-      const en = attempt === 0 ? en0 : enumerate(ctx);
+      const en = attempt === 0 ? en0 : enumerate(ctx, indexFile);
       const rebuilt = attempt === 0 ? identity : buildIndex(ctx, en, indexFile);
       options.hooks?.afterPass?.(attempt);
       const verify = attempt === 0 ? verifyIndex(ctx, en0, identity, indexFile) : verifyIndex(ctx, en, rebuilt, indexFile);
@@ -788,10 +796,10 @@ export function takeSnapshot(repoRoot: string, options: SnapshotOptions = {}): T
       if (attempt > 0) {
         sleepSync(RETRY_DELAY_MS);
       }
-      const en = attempt === 0 ? en0 : enumerate(ctx);
+      const en = attempt === 0 ? en0 : enumerate(ctx, indexFile);
       const build = buildWorktree(ctx, en, startMs);
       options.hooks?.afterPass?.(attempt);
-      const verify = verifyWorktree(ctx, en, build);
+      const verify = verifyWorktree(ctx, en, build, indexFile);
       passes = attempt + 1;
       mismatch = verify.mismatch;
       changedPaths = verify.changedPaths;
