@@ -36,7 +36,7 @@ gate work. Status legend: ✅ covered, ⚠ partial (exists but needs work),
 | (c) modified byte in prefix → digest mismatch → full walk reports chain anomaly | ✅ | `test/store/verify-cache.test.ts` › `invalidates the cache when a byte in the cached prefix is flipped…` (full walk, no resume) |
 | (d) checkpoint beyond stream end → `checkpoint-truncated` | ✅ | `test/store/ledger-verify.test.ts` › `reports checkpoint-truncated for a checkpoint beyond the stream end` |
 | (e) checkpoint in suffix checked inline | ✅ | `test/store/verify-cache.test.ts` › `checks a checkpoint in the suffix inline and parses only the suffix record`, `checks a wrong checkpoint in the suffix inline…` |
-| (f) hundreds of checkpoints, one wrong in the middle | ✅ | `test/store/verify-cache.test.ts` › `parses hundreds of checkpoint lines with one wrong in the middle` (60 lines; "hundreds" ⇒ raise to ≥200) |
+| (f) hundreds of checkpoints, one wrong in the middle | ✅ | `test/store/verify-cache.test.ts` › `parses hundreds of checkpoint lines with one wrong in the middle` (200 lines) |
 | (g) two ledger entries for one seq, different heads → mismatch | ✅ | `test/store/ledger-verify.test.ts` › `reports checkpoint mismatch and duplicate checkpoints for one seq` |
 | (h) cache written after checkpoint mismatch (chain-valid) | ✅ | `test/store/verify-cache.test.ts` › `writes the cache after a checkpoint mismatch when no chain anomaly exists` |
 | Warm/cold equivalence property test (seeded) | ✅ | `test/store/verify-cache.test.ts` › `warm/cold equivalence property test…` › `returns the same StreamVerification for random streams, checkpoints and mutations` |
@@ -64,7 +64,7 @@ gate work. Status legend: ✅ covered, ⚠ partial (exists but needs work),
 | Linux mismatched (bootId, startTicks) → `pid-reused` | ✅ | `test/store/liveness.test.ts` › `Linux: equal (bootId, startTicks) is live; differing is pid-reused`; `test/store/lock-mechanics.test.ts` › `classifies pid-reused on Linux…` |
 | Unreadable/odd `/proc` → `ambiguous` | ✅ | `test/store/liveness.test.ts` › `returns ambiguous when identity cannot be read…`, `classifies kill errors as ambiguous` |
 | macOS: no input yields `pid-reused`; injected identity reader on both platforms | ✅ | `test/store/liveness.test.ts` › `macOS never yields pid-reused: matching within 5s is live, differing or unreadable is ambiguous` (+ grid) |
-| `EPERM` from `kill(pid,0)` = live; zombie = live | ⚠ | `test/store/liveness.test.ts` › `treats EPERM/existing pid as existing…`; zombie case MISSING |
+| `EPERM` from `kill(pid,0)` = live; zombie = live | ✅ | `test/store/liveness.test.ts` › `treats EPERM/existing pid as existing…`, `a real zombie process counts as live (spec §15.2)` |
 | Foreign host/pidNs, missing/invalid owner, undeterminable identity, re-entrancy fail without stealing | ✅ | `test/store/liveness.test.ts` › `returns foreign…`, `classifies own pid as live`; `test/store/lock-mechanics.test.ts` › `fails without stealing for foreign host, foreign pidNs, missing/invalid owner, and ambiguous identity`, `rejects re-entrancy and two lock names per process` |
 | Dead/pid-reused/foreign/ambiguous mutex never taken over (`lock-mutex-blocked`) | ✅ | `test/store/lock-mechanics.test.ts` › `never takes over a dead, foreign, ambiguous or reused mutex`, `times out waiting for a live mutex owner with lock-held` |
 | `log unlock` requires TTY and records `lock.stolen {reason:'forced'}` | ⚠ | `forceUnlock` + record covered (`log-append.test.ts` › `writes lock.stolen forced…`); TTY CLI = M1-03 (Phase F) |

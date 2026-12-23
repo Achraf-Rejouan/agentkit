@@ -363,14 +363,14 @@ describe('verified-prefix cache and selective checkpoint verification (spec §6.
 
   it('parses hundreds of checkpoint lines with one wrong in the middle', () => {
     const fx = makeLogFixture('cache-many-cps-');
-    const count = 60;
+    const count = 200;
     const records = buildChain(
       'session',
       Array.from({ length: count }, (_, i) => ({ data: { n: i } })),
     );
     const file = writeStream(fx, 'session', records);
     verifyStream(fx.layout, fx.repoId, 'session');
-    const wrongAt = 37;
+    const wrongAt = 137;
     writeLedger(
       fx,
       buildLedgerChain(

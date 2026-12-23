@@ -278,6 +278,7 @@ describe('ownerLiveness classification table (spec §6.4.2)', () => {
       live.kill('SIGKILL');
       await new Promise((resolve) => live.on('exit', resolve));
     }
+
     const deadOwner = owner({
       pid: live.pid!,
       host: real.self().host,
@@ -294,4 +295,67 @@ describe('ownerLiveness classification table (spec §6.4.2)', () => {
     }
     expect(liveness).toBe('dead');
   });
+  it('a real zombie process counts as live (spec §15.2)', async () => {
+    const { spawnSync, spawn } = await import('node:child_process');
+    const probe = spawnSync('python3', ['--version'], { stdio: 'ignore' });
+    if (probe.error !== undefined || probe.status !== 0) {
+      return; // python3 unavailable; the injected-reader EPERM/existing test covers the path
+    }
+    // A Python parent that forks a child which exits immediately and then
+    // sleeps without waiting leaves a real zombie (unreaped) process.
+    const parent = spawn(
+      'python3',
+      [
+        '-c',
+        'import subprocess,time,sys\np=subprocess.Popen([sys.executable,"-c","pass"])\nprint(p.pid, flush=True)\ntime.sleep(120)',
+      ],
+      { stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    const zombiePid = await new Promise<number>((resolve, reject) => {
+      let buf = '';
+      parent.stdout!.on('data', (chunk: Buffer) => {
+        buf += chunk.toString('utf8');
+        const pid = Number.parseInt(buf.split('\n')[0] ?? '', 10);
+        if (Number.isInteger(pid) && pid > 0) {
+          resolve(pid);
+        }
+      });
+      parent.on('error', reject);
+      parent.on('exit', () => reject(new Error('zombie factory exited early')));
+    });
+    try {
+      // Wait until the grandchild has exited but has not been reaped.
+      const real = createRealReaders();
+      let zombieConfirmed = false;
+      for (let i = 0; i < 100; i += 1) {
+        const stat = (() => {
+          try {
+            return readFileSync(`/proc/${zombiePid}/stat`, 'utf8');
+          } catch {
+            return '';
+          }
+        })();
+        if (stat.includes(') Z ')) {
+          zombieConfirmed = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      if (process.platform === 'linux') {
+        expect(zombieConfirmed).toBe(true);
+      }
+      const zombieOwner = owner({
+        pid: zombiePid,
+        host: real.self().host,
+        pidNs: real.self().pidNs,
+        identity: real.readIdentity(zombiePid),
+        createdAt: new Date().toISOString(),
+        nonce: 'zombie',
+      });
+      expect(ownerLiveness(zombieOwner, real)).toBe('live');
+    } finally {
+      parent.kill('SIGKILL');
+      await new Promise((resolve) => parent.on('exit', resolve));
+    }
+  }, 15_000);
 });
