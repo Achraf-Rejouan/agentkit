@@ -4,10 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildExecContext } from '../../src/modules/verify/exec-context.js';
 import { resolveConfig } from '../../src/modules/verify/config.js';
+import { runChecks } from '../../src/modules/verify/runner.js';
 import { createSalt } from '../../src/store/paths.js';
 import { appendRecord } from '../../src/store/log.js';
 import { makeLogFixture } from '../helpers/log-helpers.js';
-import { makeTempDir } from '../helpers/harness.js';
+import { makeTempDir, makeTempRepo } from '../helpers/harness.js';
 
 function grepStore(root: string): string {
   const chunks: string[] = [];
@@ -35,10 +36,14 @@ describe('context and privacy (spec §15.2 "Context and privacy", §13.5)', () =
   it('a canary secret planted in env, argv and command output never appears in any store file (grep the entire store)', async () => {
     const fx = makeLogFixture('privacy-canary-');
     const salt = createSalt(fx.layout, fx.repoId);
-    const repoDir = path.join(makeTempDir('privacy-repo-'), 'repo');
+    const repoDir = makeTempRepo('privacy-repo-', {
+      files: { 'README.md': '# fixture\n' },
+    });
     const envCanary = 'canary-env-9f3a1c7e5b2d';
     const argvCanary = 'ghp_canaryArgv8a4f6c2e1b7d0a5f3c9e';
-    const outputCanary = 'canary-output-4d6e8f0a1b3c';
+    // The output canary is secret-shaped on purpose: only secrets are
+    // redacted from the stored excerpt (§9.5/§13.5), and it must be gone.
+    const outputCanary = 'ghp_outputCanary4d6e8f0a1b3c';
 
     const check = resolveConfig(
       {
@@ -75,9 +80,40 @@ describe('context and privacy (spec §15.2 "Context and privacy", §13.5)', () =
       },
     });
 
-    // The output canary lives only in the runner's captured bytes (Phase B);
-    // it must never reach a store file either. Plant it as a would-be blob
-    // payload reference: the digest is stored, never the bytes.
+    // The output canary lives only in the runner's captured bytes; the real
+    // run below plants all three canaries and the whole store is grepped.
+    await runChecks({
+      checks: (() => {
+        const runCheck = resolveConfig(
+          {
+            version: 1,
+            checks: {
+              r: {
+                run: [
+                  'node',
+                  '-e',
+                  `console.log(${JSON.stringify(outputCanary)})`,
+                  argvCanary,
+                ],
+                env: { affects: ['DEPLOY_URL'] },
+                tools: ['node'],
+              },
+            },
+          },
+          { repoDir },
+        ).checks[0]!;
+        return [runCheck];
+      })(),
+      salt,
+      repoRoot: repoDir,
+      layout: fx.layout,
+      repoId: fx.repoId,
+      lockCtx: fx.ctx,
+      session: 'session',
+      env: { DEPLOY_URL: envCanary },
+      probe: (tool) => (tool === 'node' ? 'v26.0.0' : undefined),
+    });
+
     const store = grepStore(fx.stateRoot);
     expect(store.length).toBeGreaterThan(0);
     expect(store).not.toContain(envCanary);

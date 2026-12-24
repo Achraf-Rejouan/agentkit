@@ -60,6 +60,11 @@ const RULES: Rule[] = [
   { pattern: /\/(?:home|Users)\/[^/\s"']+/g, replace: '~' },
 ];
 
+/** Strip ANSI CSI escape sequences (spec §9.5: reports are ANSI-stripped). */
+export function stripAnsi(text: string): string {
+  return text.replace(/\u001b\[[0-9;]*[A-Za-z]/g, '');
+}
+
 /** Redact secrets from `text`. Pure, deterministic, idempotent. */
 export function redact(text: string): string {
   let output = text;

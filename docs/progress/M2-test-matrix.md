@@ -12,7 +12,7 @@ config-edit invalidation, canary grep).
 
 | ID | Spec bullet (verbatim core) | Planned test(s) | Status |
 |---|---|---|---|
-| M2-CP-1 | A canary secret planted in env, argv and command output never appears in any store file (grep the entire store) | `test/security/canary-privacy.test.ts › env, argv and output canary never appears in any store file (grep whole store)` | partial — env+argv greps green; output canary joins in Phase B (runner) |
+| M2-CP-1 | A canary secret planted in env, argv and command output never appears in any store file (grep the entire store) | `test/security/canary-privacy.test.ts › env, argv and output canary never appears in any store file (grep whole store)` | **done** (Phase B: real `runChecks` run, ghp_-shaped output canary redacted from excerpt, whole-store grep green) |
 | M2-CP-2 | No absolute path, username or hostname in any log line | `test/security/canary-privacy.test.ts › no absolute path, username or hostname in any log line after verify` + `test/security/canary-privacy.test.ts › evidence records carry repo-relative cwd only` | **done** (Phase A) |
 | M2-CP-3a | Fingerprints: linked worktrees equal | `test/verify/exec-key.test.ts › linked worktrees produce equal execKey` | **done** (Phase A) |
 | M2-CP-3b | clones without `affects` equal but stores separate | `test/verify/exec-key.test.ts › clones without affects share execKey but not store` | **done** (Phase A) |
