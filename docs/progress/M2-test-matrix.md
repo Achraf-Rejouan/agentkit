@@ -29,20 +29,20 @@ config-edit invalidation, canary grep).
 
 | ID | Spec bullet (verbatim core) | Planned test(s) | Status |
 |---|---|---|---|
-| M2-VG-1a | Each keyed factor flips reuse | `test/verify/reuse.test.ts › each ExecParts factor change flips reuse (runnerSchema, definition, cwd, toolchain, env, extraInputs, platform — table-driven)` | execKey-level **done** (Phase A `exec-key.test.ts`); reuse-level test lands Phase C |
-| M2-VG-1b | each non-keyed factor does not (timeout, label, unrelated env var, repo location, session id, policy change) | `test/verify/reuse.test.ts › each non-keyed factor leaves reuse intact (timeout, label, unrelated env var, repo location, session id, policy change — table-driven)` | execKey-level **done** (Phase A `exec-key.test.ts`); reuse-level test lands Phase C |
-| M2-VG-2a | Policy change recomputes the gate without re-running checks | `test/verify/gate.test.ts › policy change recomputes gate; runner invoked 0 times` | planned |
-| M2-VG-2b | `error`/`skipped` never reused | `test/verify/reuse.test.ts › error evidence is never reused` + `› skipped evidence is never reused` | planned |
-| M2-VG-2c | fresh `failed` reused | `test/verify/reuse.test.ts › fresh failed result is reused (loop stop)` | planned |
-| M2-VG-2d | `related` fails a `full` requirement | `test/verify/gate.test.ts › related coverage does not satisfy a full requirement` | planned |
-| M2-VG-2e | fixer never satisfies | `test/verify/gate.test.ts › fixer (mutates:true) evidence never satisfies a requirement` | planned |
-| M2-VG-2f | unstable snapshot fails **quality**, forked log fails **integrity** | `test/verify/reuse.test.ts › unstable snapshot fails acceptability/quality` + `› forked log fails integrity` | planned |
-| M2-VG-2g | reasons reported in order (integrity → compatibility → quality → policy) | `test/verify/reuse.test.ts › first failure reported in fixed layer order with all layer results kept` | planned |
-| M2-VG-2h | gate verdict derivation (failed⇒unsatisfied; else not-acceptable⇒unverified; else satisfied) | `test/verify/gate.test.ts › verdict derivation table (unsatisfied, unverified, satisfied)` | planned |
-| M2-VG-2i | coverage rank `related < module < full` (§8.3) | `test/verify/gate.test.ts › coverage rank ordering: module satisfies related, full satisfies module` | planned |
-| M2-VG-2j | volatile TTL expiry (§8.3, default 10 min) | `test/verify/reuse.test.ts › volatile evidence expires after TTL → volatile-expired` | planned |
-| M2-VG-2k | partial/sparse/unmerged → policy failures (§8.3) | `test/verify/reuse.test.ts › partial-tree, sparse-checkout, unmerged-paths fail policy` | planned |
-| M2-VG-2l | loop control from verified streams (§9.4) | `test/verify/loop.test.ts › maxBlocks derived from log; identical failing results reused; flaky re-run once` | planned |
+| M2-VG-1a | Each keyed factor flips reuse | `test/verify/reuse.test.ts › each ExecParts factor change flips reuse (runnerSchema, definition, cwd, toolchain, env, extraInputs, platform — table-driven)` | **done** (Phase A execKey + Phase C `reuse.test.ts` reuse-level) |
+| M2-VG-1b | each non-keyed factor does not (timeout, label, unrelated env var, repo location, session id, policy change) | `test/verify/reuse.test.ts › each non-keyed factor leaves reuse intact (timeout, label, unrelated env var, repo location, session id, policy change — table-driven)` | **done** (Phase A execKey + Phase C `reuse.test.ts` reuse-level) |
+| M2-VG-2a | Policy change recomputes the gate without re-running checks | `test/verify/gate.test.ts › policy change recomputes gate; runner invoked 0 times` | **done** (Phase C) |
+| M2-VG-2b | `error`/`skipped` never reused | `test/verify/reuse.test.ts › error evidence is never reused` + `› skipped evidence is never reused` | **done** (Phase C) |
+| M2-VG-2c | fresh `failed` reused | `test/verify/reuse.test.ts › fresh failed result is reused (loop stop)` | **done** (Phase C) |
+| M2-VG-2d | `related` fails a `full` requirement | `test/verify/gate.test.ts › related coverage does not satisfy a full requirement` | **done** (Phase C) |
+| M2-VG-2e | fixer never satisfies | `test/verify/gate.test.ts › fixer (mutates:true) evidence never satisfies a requirement` | **done** (Phase C) |
+| M2-VG-2f | unstable snapshot fails **quality**, forked log fails **integrity** | `test/verify/reuse.test.ts › unstable snapshot fails acceptability/quality` + `› forked log fails integrity` | **done** (Phase C) |
+| M2-VG-2g | reasons reported in order (integrity → compatibility → quality → policy) | `test/verify/reuse.test.ts › first failure reported in fixed layer order with all layer results kept` | **done** (Phase C) |
+| M2-VG-2h | gate verdict derivation (failed⇒unsatisfied; else not-acceptable⇒unverified; else satisfied) | `test/verify/gate.test.ts › verdict derivation table (unsatisfied, unverified, satisfied)` | **done** (Phase C) |
+| M2-VG-2i | coverage rank `related < module < full` (§8.3) | `test/verify/gate.test.ts › coverage rank ordering: module satisfies related, full satisfies module` | **done** (Phase C) |
+| M2-VG-2j | volatile TTL expiry (§8.3, default 10 min) | `test/verify/reuse.test.ts › volatile evidence expires after TTL → volatile-expired` | **done** (Phase C) |
+| M2-VG-2k | partial/sparse/unmerged → policy failures (§8.3) | `test/verify/reuse.test.ts › partial-tree, sparse-checkout, unmerged-paths fail policy` | **done** (Phase C) |
+| M2-VG-2l | loop control from verified streams (§9.4) | `test/verify/loop.test.ts › maxBlocks derived from log; identical failing results reused; flaky re-run once` | **done** (Phase C) |
 
 ## Trust parts of "Trust and guard" (§15.2 line 1011, trust clauses only)
 

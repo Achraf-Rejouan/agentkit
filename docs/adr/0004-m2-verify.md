@@ -107,6 +107,75 @@ diff preview is a **pure plan** (no writes until apply), then apply writes
 `.agentkit/config.yml`, installs the pre-commit hook (D6) and initializes the
 store. Only checks listed in config run (§9.1).
 
+### D10 — Loop control is derived from stored `gate.result` records
+
+`deriveLoopState` counts prior `gate.result` records **in the session
+stream** with verdict `unsatisfied`, the same subject tree oid and the same
+sorted unsatisfied checkId set; `maxBlocks` default 2 (§9.4). No mutable
+counters exist. `event.continuation === false` on the session ⇒ never block
+(label `UNRESOLVED`); reaching `maxBlocks` ⇒ allow with label `UNVERIFIED`.
+
+### D11 — Flakiness re-run mechanics
+
+A `failed` evidence with `attempt === 1` triggers exactly one re-run
+(attempt 2) **after** the in-flight claim is released. If status or exitCode
+differs, both attempts are stored with `flaky: true` (the flag is written
+into the record — append happens after the flaky pass). Identical results
+are stored as two attempts, not flaky.
+
+### D12 — Digests
+
+`requirementsDigest = hash(normalized requirements)`; `policyDigest =
+hash({ profile, ruleset: BUILTIN_RULESET_VERSION (=1), requirements })`
+(§8.3: requirements, profile, built-in ruleset version). M1 has no
+`EffectivePolicy` type yet (guard/policy expansion is M3); the effective
+inputs available to the M2 gate are the config's requirements + profile.
+
+### D13 — Layer ownership of each failure
+
+`unstable-snapshot` and `no-verdict` come from the evidence (§8.3 quality);
+`unmerged-paths` comes from the subject snapshot (`meta.flags.conflicted`);
+`partial-tree` and `sparse-checkout` come from the subject coverage
+(`allowPartialTree` overrides only `partial-tree`; sparse always fails);
+`volatile-expired` is policy, evaluated last. Within acceptability, quality
+is evaluated before policy (first failure wins the single field).
+
+### D14 — Integrity mapping (verification → §8.3 reason)
+
+`fork` ⇒ `log-forked`; `bad-hash`/`bad-schema`/`checkpoint-mismatch` ⇒
+`log-corrupt`; `broken-link`/`seq-gap`/`checkpoint-truncated` ⇒
+`log-truncated`; verification state `corrupt`/`truncated` without an anomaly
+⇒ same as corrupt/truncated; a record failing schema validation ⇒
+`record-invalid` (its `checkId` is salvaged for attribution).
+
+### D15 — Flaky evidence never blocks
+
+Flaky candidates are excluded from selection: the gate sees no reusable
+result ⇒ policy `missing` ⇒ `unverified` (never `unsatisfied`), which is
+"do not block" (§9.4).
+
+### D16 — Missing candidate shape
+
+No candidate ⇒ `integrity { ok, anchor: 'chain-only' }`, compatibility ok,
+acceptability policy `missing` — first failure is policy `missing`.
+
+### D17 — Fixers never satisfy at the gate
+
+A requirement whose current check has `mutates: true` treats every candidate
+as missing (§8.2 audit-only); `verifyGate` still runs fixers for audit
+evidence.
+
+### D18 — Expired volatile evidence is re-run
+
+`isReusable` rejects volatile evidence older than the TTL (default 10 min),
+so `verifyGate` re-runs expired volatile checks instead of reusing them.
+
+### D19 — Fresh evidence trust and ordering
+
+Evidence appended by the current `verifyGate` call is trusted (written
+through the verified writer; anchor `chain-only`) and prepended to the
+candidate list so a stable newest-first sort prefers it on equal timestamps.
+
 ## Privacy invariants (§13.5, pinned by tests)
 
 Never stored: absolute paths, usernames, hostnames, env values (only HMAC

@@ -249,6 +249,8 @@ export interface RunChecksOptions {
   now?: () => Date;
   attempt?: number;
   maxConcurrent?: number;
+  /** §9.4: re-run failures once to detect flakiness (default true). */
+  flakyRecheck?: boolean;
 }
 
 interface RunOneOptions {
@@ -380,10 +382,6 @@ async function runOne(
   // Store exactly the schema-validated, JSON-canonical form (no `undefined`s).
   const stored = JSON.parse(JSON.stringify(evidence)) as CheckEvidence;
   checkEvidenceSchema.parse(stored);
-  await appendRecord(shared.layout, shared.repoId, shared.session, shared.lockCtx, {
-    type: 'check.result',
-    data: stored as unknown as JsonValue,
-  });
   return stored;
 }
 
@@ -414,13 +412,15 @@ async function pool<T, R>(
  * Run every eligible check (tier-filtered) and append one `check.result`
  * evidence record per run. Concurrency ≤ half the cores; an in-flight claim
  * per (check, execKey) prevents duplicate concurrent runs (spec §9.2).
+ * Failed checks are re-run once to detect flakiness; differing results mark
+ * `flaky: true` on both attempts (spec §9.4).
  */
 export async function runChecks(options: RunChecksOptions): Promise<CheckEvidence[]> {
   const tier = options.tier ?? 'stop';
   const eligible = options.checks.filter((check) => check.on.includes(tier));
   const limit = options.maxConcurrent ?? Math.max(1, Math.floor(os.cpus().length / 2));
 
-  return pool(eligible, limit, async (check) => {
+  const groups = await pool(eligible, limit, async (check): Promise<CheckEvidence[]> => {
     const { context } = buildExecContext({
       check,
       salt: options.salt,
@@ -436,24 +436,54 @@ export async function runChecks(options: RunChecksOptions): Promise<CheckEvidenc
       !matchesWhenPaths(check.when.paths, options.changedPaths);
     const skipReason =
       options.forcedSkip ?? (pathsSkip ? 'not-applicable' : undefined);
+
+    let first: CheckEvidence;
     if (skipReason !== undefined) {
-      return runOne(check, context, options, { skipReason });
+      first = await runOne(check, context, options, { skipReason });
+    } else {
+      try {
+        first = await withInflightClaim({
+          file: claimFileFor(options.layout, options.repoId, check.id, context.execKey),
+          maxAgeMs: check.timeoutMs + CLAIM_STALE_GRACE_MS,
+          timeoutMs: check.timeoutMs,
+          run: () => runOne(check, context, options),
+        });
+      } catch (error) {
+        if (error instanceof InflightTimeoutError) {
+          first = await runOne(check, context, options, { preFailure: 'timeout' });
+        } else {
+          throw error;
+        }
+      }
     }
 
-    try {
-      return await withInflightClaim({
-        file: claimFileFor(options.layout, options.repoId, check.id, context.execKey),
-        maxAgeMs: check.timeoutMs + CLAIM_STALE_GRACE_MS,
-        timeoutMs: check.timeoutMs,
-        run: () => runOne(check, context, options),
-      });
-    } catch (error) {
-      if (error instanceof InflightTimeoutError) {
-        return runOne(check, context, options, { preFailure: 'timeout' });
+    if (
+      first.status === 'failed' &&
+      first.attempt === 1 &&
+      options.flakyRecheck !== false
+    ) {
+      const second = await runOne(check, context, { ...options, attempt: 2 });
+      const differs =
+        second.status !== first.status || second.exitCode !== first.exitCode;
+      if (differs) {
+        first.flaky = true;
+        second.flaky = true;
       }
-      throw error;
+      return [first, second];
     }
+    return [first];
   });
+
+  // Append after the flaky pass so `flaky: true` is part of the stored record.
+  const all = groups.flat();
+  for (const evidence of all) {
+    checkEvidenceSchema.parse(evidence);
+    await appendRecord(options.layout, options.repoId, options.session, options.lockCtx, {
+      type: 'check.result',
+      data: evidence as unknown as JsonValue,
+    });
+  }
+  return all;
 }
 
 export { claimFileFor } from './inflight.js';
