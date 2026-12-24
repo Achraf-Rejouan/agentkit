@@ -21,7 +21,7 @@ unverified. The frozen specification is [`PROJECT_SPEC.md`](PROJECT_SPEC.md).
 ## Status
 
 - **M0 (foundation)** and **M1 (store)** are complete; M1 is tagged `m1`.
-- **M2 (standalone verification engine)** is in progress on `m2-verify`.
+- **M2 (standalone verification engine)** is complete on `m2-verify` (six commands green, all §15.2 M2 test rows automated; pending user acceptance — see `docs/progress/M2.md`).
 
 ## Development
 

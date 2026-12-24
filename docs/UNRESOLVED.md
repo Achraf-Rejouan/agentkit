@@ -21,8 +21,8 @@ follow-ups are non-blocking unless stated.
 
 - **Sources:** `PROJECT_SPEC.md` §8.3, §9.1.
 - **Classification:** Genuine spec ambiguity, resolved by approval.
-- **Status:** Resolved for M0; config default deferred to M2.
-- **Decision:** Preserve the §8.3 `Requirement` type with required `allowPartialTree: boolean`. In the separate §9.1 configuration representation, completion entries have required `check` and `minCoverage`, plus optional `allowPartialTree?: boolean`. No default is assigned in M0.
+- **Status:** **Closed** — default applied in M2 (`resolveConfig`: `allowPartialTree ?? false`, `src/modules/verify/config.ts`), pinned by `test/verify/config.test.ts` (default `false`, explicit `true` preserved).
+- **Decision:** Preserve the §8.3 `Requirement` type with required `allowPartialTree: boolean`. In the separate §9.1 configuration representation, completion entries have required `check` and `minCoverage`, plus optional `allowPartialTree?: boolean`. M0 assigned no default; M2 resolves the optional YAML field to `false` when absent (fail-closed for partial trees: a requirement without the flag never accepts `partial-tree`).
 
 ## M0-04 — Property tests without a specified library
 
@@ -151,3 +151,18 @@ follow-ups are non-blocking unless stated.
 - **Classification:** Spec internal inconsistency (prose requires a path list; the union type cannot carry one).
 - **Status:** Open. M1 implements the type exactly: `true | 'differs'`, no paths. Tests assert `differs` for an unstaged edit and `true` after staging (§15.2 row 991).
 - **Decision:** Proposed errata (user applies): `stagedMatchesWorktree?: true | { differs: string[] /* ≤ 20 */ }`. Until then no path list is computed or reported; the `differs` signal alone satisfies row 991.
+
+
+## M2-01 — Selection method `full` only in M2
+
+- **Sources:** `PROJECT_SPEC.md` §8.1 (`selection.method` in evidence), §8.3 (coverage `related < module < full`), §9 (selection); ADR-0004 D4.
+- **Classification:** Approved scope decision (deferred to M3).
+- **Status:** Open, non-blocking for M2.
+- **Decision:** M2 evidence always records `selection: { method: 'full', paths: [], count: 0 }` (runner, `src/modules/verify/runner.ts`). The §8.3 coverage-rank logic is fully implemented and tested (`related < module < full`; selection methods `native-related`/`convention` rank as `related`) against synthetic evidence (`test/verify/gate.test.ts`, `test/verify/reuse.test.ts`), but nothing in M2 *produces* a non-`full` selection: per-file/module change selection belongs to M3's planner and native related-tests commands. Unblocks: M3 selection implementation; no schema change needed (`selection.method` is already a free enum in evidence).
+
+## M2-02 — Loop control is derived and tested but not wired into the standalone CLI
+
+- **Sources:** `PROJECT_SPEC.md` §9.4 (loop control), §17 M2 ("loop-control derivation"); ADR-0004 D10.
+- **Classification:** Scope note (implemented as specified; consumer arrives with M3).
+- **Status:** Open, non-blocking for M2.
+- **Decision:** `deriveLoopState`/`unsatisfiedSetOf` (`src/modules/verify/loop.ts`) count prior `gate.result` records per (session, subject oid, unsatisfied set) with `maxBlocks` (default 2) and `continuation` handling, pinned by `test/verify/loop.test.ts` (VG-2l, incl. identical-failure reuse and flaky re-run-once). The standalone `agentkit verify` CLI prints the gate and exits 0/10/20 but does not itself block commits on block-count: loop control exists to gate an *agent's* Stop/continue loop, whose consumer is the M3 pipeline (`event.continuation`). The pre-commit hook is a one-shot gate (§14 exit codes), not a loop. Unblocks: M3 pipeline wiring; no M2 test is skipped — every §15.2 "Validity and gate" row is green.
