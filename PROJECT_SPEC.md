@@ -3,6 +3,8 @@
 **Working title:** `agentkit` (placeholder; availability of the name is unverified)
 **Spec version:** 1.0 — V1 architecture frozen
 **Audience:** the maintainer and any AI coding agent implementing the project.
+**Revision 1.4 (errata):** (1) §7.2 — the hardened Git helper always passes `-c core.hooksPath=/dev/null` as well as `-c core.fsmonitor=false`, because `git update-index` runs `post-index-change` hooks (which the sentinel test proved can fire) unless `core.hooksPath` is redirected; (2) §6.1 — the state layout gains `store-failures.jsonl` at `<stateRoot>`, written 0600 best-effort, with the privacy invariant that entries never contain hostnames, PIDs or filesystem paths and `name` is a bare stream basename (mirroring §6.4.3 step 8 for `lock.stolen`); (3) §7.4 — `SnapshotMeta.coverage` gains the optional field `moved?: string[]` (omitted when empty), the home for the `moved` marker the §7.4 prose already required. M1-09 (`partialPaths` membership) and M1-10 (`'differs'` path list) remain documented under-specifications with no spec edit. Carried over from Revision 1.3:
+
 **Revision 1.3 (final amendment before freeze):** (1) the lock mutex now serializes **every** creation and takeover of the lock path, not only takeovers, so an ordinary acquisition can no longer interleave with the takeover steps S2–S4; the protocol also revalidates the exact lock instance before takeover, verifies what was moved, verifies ownership after acquisition and around every append and release, runs a filesystem probe and **aborts every acquisition when the required filesystem semantics cannot be established**, and states which guarantees are conditional on which assumptions (§6.4); macOS never yields `pid-reused` in V1 (experiment E5); (2) milestones M2 and M4 acceptance criteria are corrected so that M2 does not require Guard behavior (§17); (3) carried over: checkpoint verification inside the prefix cache (§6.8) and unresolved-event fallback classification (§11.4). Design documents only: nothing here has been implemented or tested.
 
 This document is the single source of truth for V1. Requirements use MUST / SHOULD / MAY in the RFC 2119 sense. Items under "Open experiments" (§18) are the only ones allowed to change during implementation; everything else changes only by an explicit, written spec amendment.
@@ -219,7 +221,10 @@ $XDG_STATE_HOME/agentkit/            (default ~/.local/state/agentkit; macOS: ~/
     blobs/<aa>/<hash>                content-addressed blobs
     cache/verified-prefix/<stream>.json
     raw/                             opt-in raw payload capture (TTL, 0600)
+    store-failures.jsonl             best-effort failure flags ({at, kind, name[, detail]}), 0600
 ```
+
+`store-failures.jsonl` holds one JSON object per line (`{at, kind, name[, detail]}`, best-effort) so `doctor` can report store failures; its entries never contain hostnames, PIDs or filesystem paths (the same privacy invariant as `lock.stolen`, §6.4.3 step 8), and `name` is a bare stream basename. The invariant is pinned by `T-LOCK-2`.
 
 `repoId` = first 16 hex of `sha256(realpath(git common dir))`. Linked worktrees share a store. Moving a repository changes its `repoId`; cache, evidence and trust approvals reset (documented consequence). Directories are created 0700, files 0600. Committed configuration (`.agentkit/config.yml`) is the only agentkit file inside a repository.
 
@@ -438,7 +443,7 @@ The identity has **no tool-specific exclusions**. Selected set = index paths (al
 
 All Git invocations go through one helper in `store`:
 - Allowed subcommands (whitelist enforced in code): `rev-parse`, `ls-files`, `update-index --index-info`, `write-tree --missing-ok`, `diff-tree --name-only`, `config --get`.
-- Always `-c core.fsmonitor=false`; env `GIT_OPTIONAL_LOCKS=0`, `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`, `GIT_CONFIG_NOSYSTEM=1`.
+- Always `-c core.fsmonitor=false -c core.hooksPath=/dev/null`; env `GIT_OPTIONAL_LOCKS=0`, `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`, `GIT_CONFIG_NOSYSTEM=1`. (`core.hooksPath=/dev/null` is required because `git update-index` runs `post-index-change` hooks unless `core.hooksPath` is redirected; the sentinel script proved those hooks can fire.)
 - Strip all inherited `GIT_*` variables except an explicit allowlist: `GIT_INDEX_FILE`, only in Git-hook context.
 - **Never** run `git add`, `git status`, `git diff`, `git diff-files`, `ls-files -m`, `checkout-index` or anything that can invoke clean filters or an fsmonitor hook. (A repository's `.git/config` and `.gitattributes` are writable by the agent; both can execute programs.)
 - `GIT_INDEX_FILE` MUST NOT leak into child check processes.
@@ -462,7 +467,8 @@ interface Consistency { state: 'stable'|'unstable'; passes: number; retries: num
 interface SnapshotMeta {
   selection: { ignoreDigest?: Hash; trackedCount: number; untrackedCount: number };
   coverage: { submodules: 'none'|'gitlink-only'; nestedRepos: string[];
-              partialPaths: string[] /* ≤ 20 */; sparse: boolean };
+              partialPaths: string[] /* ≤ 20 */; sparse: boolean;
+              moved?: string[] /* omitted when empty */ };
   flags: { conflicted: boolean; operation?: 'merge'|'rebase'|'cherry-pick'|'bisect' };
   consistency: Consistency;
   stagedMatchesWorktree?: true | 'differs';
@@ -471,7 +477,7 @@ interface TreeSnapshot { identity: TreeIdentity; meta: SnapshotMeta }
 ```
 
 - **Content identity** = `identity.oid`. **Selection metadata** = `ignoreDigest` (diagnostic only; digest of `.git/info/exclude`, the global excludes file and tracked `.gitignore` oids). **Completeness** = coverage + flags + consistency. Reuse depends on identity equality plus completeness; never on `ignoreDigest`.
-- Submodules: record gitlink oids only (`gitlink-only`), plus `moved` if `git -C sub rev-parse HEAD` (hardened) differs from the index entry. Recursion is out of scope. Default policy: warn; strict profile: fail. Nested repos are treated the same.
+- Submodules: record gitlink oids only (`gitlink-only`), plus `moved?: string[]` (omitted when empty): the sorted tracked gitlink paths (mode `160000`) whose hardened `git -C <path> rev-parse HEAD` differs from the index gitlink oid **or cannot be resolved** (missing/corrupt submodule gitdir, `rev-parse` failure). Recursion is out of scope. Nested untracked repos stay in `nestedRepos` only (no index entry ⇒ no comparison); "Nested repos are treated the same" means gitlink-oid-only, no recursion. Moving the submodule HEAD does **not** change `identity.oid` (the gitlink pointer oid from the index, §7.1/§7.3 step 5); `moved` is a coverage label only. Default policy: warn; strict profile: fail — that warn/fail policy belongs to §12 profiles.
 - Unmerged entries set `flags.conflicted`; the gate never reports `satisfied` for a conflicted tree; `index-tree` fails with `unmerged`. In-progress operations are detected from gitdir files (`MERGE_HEAD`, `rebase-merge/`, `CHERRY_PICK_HEAD`, `BISECT_LOG`).
 - Sparse checkouts and skip-worktree entries are unsupported: `coverage.sparse = true`, never read as deletions.
 - Pre-commit: subject kind `index-tree` from the inherited `GIT_INDEX_FILE`. `stagedMatchesWorktree` is `true` only if every tracked path's index blob oid equals its raw worktree oid (exact), otherwise `'differs'` (unstaged edits **or** filter/eol normalization) with the path list; the report warns that checks ran on the working tree.

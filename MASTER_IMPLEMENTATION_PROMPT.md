@@ -105,7 +105,7 @@ Complete each milestone, including its acceptance tests, before starting the nex
 5. Ledger (per repo) as a stream; checkpoint writing with the mandated `fsync` ordering.
 6. `verifyLedger`, then `verifyStream` exactly as spec §6.8: chain walk with first-anomaly rule, **selective checkpoint verification inside a cached prefix** (single hashing pass; parse only checkpoint lines), suffix walk, `VerifiedPrefix` cache (chain validity only; written even after a checkpoint mismatch, never after a chain anomaly). Include an instrumented parser to prove how many lines were parsed.
 7. `log verify`, `log repair` (idempotent steps in spec §6.9), `log prune` (writes `stream.pruned` first), `log unlock` (TTY required).
-8. Hardened Git helper (whitelist, env scrubbing, `core.fsmonitor=false`, timeouts).
+8. Hardened Git helper (whitelist, env scrubbing, `core.fsmonitor=false`, `core.hooksPath=/dev/null`, timeouts).
 9. Snapshot: `worktree-raw` and `index-tree`, two-pass consistency, racy-file handling, coverage/flags, submodule/nested-repo labelling, unmerged handling, `ignoreDigest`.
 
 **Required tests:** every "Log and integrity" and "Snapshots" test in spec §15.2, including chaos tests with real processes (`kill -9`, concurrent appenders), the **lock tests of spec §15.2**: mechanics, liveness classification (live owners never stolen even with a backdated `createdAt`; macOS never yields `pid-reused`), the **deterministic interleavings T-LOCK-1 … T-LOCK-12 with the mutual-exclusion oracle** (T-LOCK-9 races an ordinary acquisition against every takeover step S2–S4 and must show it blocked on the mutex without touching the lock path; T-LOCK-10 races a release-and-reacquire against S2–S4 under injected misclassification; T-LOCK-11 pins the documented limitation by expecting the oracle to trip once and the overlap to be detected without a fork; T-LOCK-12 proves acquisitions abort when the filesystem probe fails), and the supplementary stress run, the **checkpoint-after-cache tests** and the **warm/cold equivalence property test**, sentinel-script tests proving filters/fsmonitor/hooks never run, and the pinned "known undetected" same-size/same-mtime rewrite test.
@@ -188,7 +188,9 @@ If any command fails, show the failure honestly and fix it or escalate; never hi
 ## 6. Things you must not do
 
 - Do not add a database, daemon, event bus, plugin system, TUI/GUI, sandboxing, skills/sync/context features, LLM calls, or telemetry.
-- Do not invoke `git add`, `status`, `diff`, `diff-files`, `checkout-index` or any filter-triggering Git command from agentkit code, and do not bypass the Git helper.
+- Do not invoke `git add`, `status`, `diff`, `diff-files`, `checkout-index` or any filter-triggering Git command from agentkit code, and do not bypass the Git helper. Every Git invocation MUST pass `-c core.hooksPath=/dev/null` as well as `-c core.fsmonitor=false`: `git update-index` runs `post-index-change` hooks unless `core.hooksPath` is redirected (spec §7.2, Revision 1.4 erratum).
+- Do not write store failure flags anywhere but `<stateRoot>/store-failures.jsonl` (mode 0600, one `{at, kind, name[, detail]}` JSON object per line, best-effort); entries MUST never contain hostnames, PIDs or filesystem paths, and `name` MUST be a bare stream basename (spec §6.1, Revision 1.4 erratum; pinned by T-LOCK-2).
+- Do not let `coverage.moved` (spec §7.4, Revision 1.4 erratum: optional `moved?: string[]`, omitted when empty) influence `identity.oid`: it is a coverage label over tracked gitlink paths whose hardened `rev-parse HEAD` differs from the index oid or is unresolvable.
 - Do not store raw payloads, secrets, absolute paths, env values or file contents in logs/evidence by default.
 - Do not use hash chaining shortcuts (e.g. verifying only recent records) for gates.
 - Do not repair or delete a quarantined log file.

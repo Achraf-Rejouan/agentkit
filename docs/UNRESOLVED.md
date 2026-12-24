@@ -113,14 +113,14 @@ follow-ups are non-blocking unless stated.
 
 - **Sources:** `PROJECT_SPEC.md` §7.2; sentinel-script test (Phase A) showed `update-index` ran post-index-change in the sentinel test.
 - **Classification:** Proposed spec erratum (user will apply to the spec).
-- **Status:** Open pending spec edit by the user.
+- **Status:** **Applied** — `PROJECT_SPEC.md` Revision 1.4 (§7.2) and the master-prompt invariants.
 - **Decision:** §7.2 must also require passing `-c core.hooksPath=/dev/null`, because `git update-index` runs `post-index-change` hooks (which the sentinel proved can fire) unless `core.hooksPath` is redirected. Until the spec text is amended, the implementation and tests already pass `-c core.hooksPath=/dev/null`.
 
 ## M1-06 — Proposed spec erratum: §6.1 layout lacks `store-failures.jsonl`
 
 - **Sources:** `PROJECT_SPEC.md` §6.1 (state layout); `src/store/flags.ts` (`<stateRoot>/store-failures.jsonl`).
 - **Classification:** Proposed spec erratum (user will apply to the spec).
-- **Status:** Open pending spec edit by the user. Implementation and tests already write the file 0600 at the state root.
+- **Status:** **Applied** — `PROJECT_SPEC.md` Revision 1.4 (§6.1 layout + privacy invariant) and the master-prompt invariants. Implementation and tests already write the file 0600 at the state root.
 - **Decision:** The Phase B/C failure-flag file (`{at, kind, name[, detail]}`, best-effort, one JSON object per line) is written at `<stateRoot>/store-failures.jsonl` so `doctor` can report it, but §6.1 does not list it. Proposed erratum: add it to the §6.1 layout with the privacy invariant that entries never contain hostnames, PIDs or filesystem paths (mirroring §6.4.3 step 8 for `lock.stolen`); `name` is a bare stream basename. The invariant is pinned by assertions in `test/store/lock-interleavings.test.ts` › T-LOCK-2.
 
 ## M1-07 — macOS `log-chaos` `lock-ambiguous` recurrence (run 51279031123)
@@ -136,7 +136,7 @@ follow-ups are non-blocking unless stated.
 - **Classification:** Spec internal inconsistency (prose requires a marker; the frozen type has no field for it). Additionally, "differs from the index entry" is undefined for nested repos (no index entry exists) and the accompanying policy (`warn` default / `fail` strict) belongs to profiles not present in M1.
 - **Status:** **Implemented in M1 per user ruling (2026-12-23)** — the proposal is purely additive (optional field). **Proposed spec erratum (user applies to §7.4 type sketch):** `coverage.moved?: string[]` (omitted when empty), sorted tracked gitlink paths (mode `160000`) whose hardened `git -C <path> rev-parse HEAD` differs from the index gitlink oid **or cannot be resolved** (missing/corrupt submodule gitdir, `rev-parse` failure). Nested untracked repos stay in `nestedRepos` only (no index entry ⇒ no comparison); "Nested repos are treated the same" read as gitlink-oid-only, no recursion. Moving the submodule HEAD does **not** change `identity.oid` (gitlink pointer oid from the index, §7.1/§7.3 step 5); `moved` is a coverage label. The `rev-parse` call is whitelisted + hardened (`GIT_*` stripped, no `indexFile` passed). The "warn default / fail strict" policy belongs to §12 profiles (M2+, not in M1).
 - **Tests:** `test/store/snapshot.test.ts` › `coverage.moved — submodule HEAD label` (moved after submodule commit with identity unchanged, clears on return to recorded gitlink; unresolvable gitdir reported; nested repo never in `moved`).
-- **Outstanding:** user-applied spec erratum text (type sketch); profile policy = M2.
+- **Outstanding:** **Applied** — `PROJECT_SPEC.md` Revision 1.4 (§7.4 type sketch + prose) and the master-prompt invariants. Profile (warn/fail) policy remains M2.
 
 ## M1-09 — `partialPaths` membership semantics undefined
 
