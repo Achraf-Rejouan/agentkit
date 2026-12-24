@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -18,13 +19,37 @@ import {
 import {
   computeRepoId,
   createLayout,
+  createSalt,
+  ensureRepoDirs,
   resolveStateRoot,
   type StoreLayout,
 } from './store/paths.js';
 import { createRealReaders, parseLockOwner, type LockOwner } from './store/process.js';
 import { listStreamStates, pruneStreams } from './store/prune.js';
 import { repairStream } from './store/repair.js';
+import { takeSnapshot } from './store/snapshot.js';
 import { verifyLedger, verifyStream } from './store/verify.js';
+import { ConfigError, loadConfig } from './modules/verify/config.js';
+import { verifyGate } from './modules/verify/gate.js';
+import { readCandidates } from './modules/verify/evidence.js';
+import { buildExecContext } from './modules/verify/exec-context.js';
+import { removeHook } from './modules/verify/hook.js';
+import {
+  applyInit,
+  planInit,
+} from './modules/verify/init.js';
+import {
+  buildEvidenceReport,
+  buildVerifyReport,
+  formatEvidenceReport,
+  formatVerifyReport,
+} from './modules/verify/report.js';
+import {
+  appendTrustRecord,
+  checkSetDigest,
+  decideTrust,
+  readTrustRecords,
+} from './modules/verify/trust.js';
 
 const EXIT_OK = 0;
 const EXIT_UNSATISFIED = 10;
@@ -236,6 +261,265 @@ async function unlockCommand(name: string): Promise<number> {
   return EXIT_OK;
 }
 
+type Tier = 'edit' | 'stop' | 'commit';
+
+/**
+ * Real hooks directory (spec §14 init/uninstall, ADR-0004 D6: "hooks dir
+ * from `git rev-parse --git-path hooks`"). Deliberately not the hardened
+ * store helper: it forces `core.hooksPath=/dev/null` so agentkit's own git
+ * calls can never run hooks (M1), which would report the wrong directory.
+ * `rev-parse` itself never executes hooks or filters.
+ */
+function resolveHooksDir(repoRoot: string): string {
+  const result = spawnSync('git', ['rev-parse', '--git-path', 'hooks'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    shell: false,
+    timeout: 10_000,
+  });
+  if (result.status !== 0 || typeof result.stdout !== 'string') {
+    throw new CliError(
+      `cannot resolve git hooks directory: ${result.stderr ?? 'git failed'}`,
+      EXIT_INTERNAL,
+    );
+  }
+  return path.resolve(repoRoot, result.stdout.trim());
+}
+
+function requireConfig(repoRoot: string) {
+  try {
+    return loadConfig(repoRoot);
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      throw new CliError(
+        `${error.message} (run \`agentkit init --apply\` to create a config)`,
+        EXIT_INTERNAL,
+      );
+    }
+    throw error;
+  }
+}
+
+/**
+ * `agentkit verify [--tier]` (spec §14, §10.2): trust-gate the resolved check
+ * set (non-interactive never prompts; untrusted ⇒ no repo-defined checks run),
+ * run/reuse, print the U3 report, exit 0/10/20.
+ */
+async function verifyEngineCommand(tier: Tier): Promise<number> {
+  const { layout, repoId, ctx } = resolveRepo();
+  const repoRoot = process.cwd();
+  const config = requireConfig(repoRoot);
+  const digest = checkSetDigest(config.checks);
+
+  let trusted: boolean;
+  let trustLabel: string | undefined;
+  try {
+    const decision = decideTrust(layout, repoId, digest);
+    trusted = decision.state === 'trusted';
+    trustLabel =
+      decision.state === 'trusted'
+        ? undefined
+        : `untrusted (${decision.reason}) — running no repo-defined checks (spec §10.2)`;
+  } catch (error) {
+    throw new CliError(
+      error instanceof Error ? error.message : String(error),
+      EXIT_INTERNAL,
+    );
+  }
+
+  const subject = takeSnapshot(repoRoot);
+  const salt = createSalt(layout, repoId);
+  const outcome = await verifyGate({
+    layout,
+    repoId,
+    session: 'verify',
+    lockCtx: ctx,
+    // Untrusted: requirements remain, no checks run → everything `missing`.
+    config: trusted ? config : { ...config, checks: [] },
+    subject,
+    repoRoot,
+    salt,
+    tier,
+  });
+  const candidates = readCandidates(layout, repoId);
+  const report = buildVerifyReport({
+    outcome,
+    gate: outcome.gate,
+    candidates,
+    ...(trustLabel !== undefined ? { trust: trustLabel } : {}),
+  });
+  for (const line of formatVerifyReport(report)) {
+    process.stdout.write(`${line}\n`);
+  }
+  if (report.verdict === 'satisfied') return EXIT_OK;
+  if (report.verdict === 'unsatisfied') return EXIT_UNSATISFIED;
+  return EXIT_UNVERIFIED;
+}
+
+/** `agentkit init [--apply]` (spec §14, §9.1; ADR-0004 D6/D9). */
+function initCommand(apply: boolean): number {
+  const { layout, repoId } = resolveRepo();
+  const repoRoot = process.cwd();
+  const hookPath = path.join(resolveHooksDir(repoRoot), 'pre-commit');
+  const storeExists = existsSync(layout.streamsDir(repoId));
+
+  const plan = planInit({ repoDir: repoRoot, hookPath, storeExists });
+  process.stdout.write('init plan:\n');
+  for (const line of plan.preview) {
+    process.stdout.write(`  ${line}\n`);
+  }
+  if (!apply) {
+    process.stdout.write('run `agentkit init --apply` to perform these steps\n');
+    return EXIT_OK;
+  }
+
+  ensureRepoDirs(layout, repoId);
+  const result = applyInit(plan, {
+    ensureStoreDirs: () => ensureRepoDirs(layout, repoId),
+  });
+  process.stdout.write(
+    `init applied: config=${result.configWritten ? 'written' : 'unchanged'} hook=${result.hookAction} store=${result.storeCreated ? 'initialized' : 'existing'}\n`,
+  );
+  return EXIT_OK;
+}
+
+/** `agentkit evidence list|show` (spec §14, §17 U3 report content). */
+function evidenceCommand(action: 'list' | 'show', checkId?: string): number {
+  const { layout, repoId } = resolveRepo();
+  const repoRoot = process.cwd();
+  const config = requireConfig(repoRoot);
+  const salt = createSalt(layout, repoId);
+  const subject = takeSnapshot(repoRoot);
+  const contexts = Object.fromEntries(
+    config.checks.map((check) => [
+      check.id,
+      {
+        exec: buildExecContext({ check, salt, repoDir: repoRoot }).context,
+        mutates: check.mutates,
+      },
+    ]),
+  );
+  let items = buildEvidenceReport({
+    candidates: readCandidates(layout, repoId),
+    subject,
+    config,
+    contexts,
+  });
+  if (action === 'show') {
+    if (checkId === undefined) {
+      throw new CliError('evidence show requires a check id', EXIT_INTERNAL);
+    }
+    items = items.filter((item) => item.checkId === checkId);
+    if (items.length === 0) {
+      throw new CliError(`no evidence for check ${checkId}`, EXIT_UNSATISFIED);
+    }
+  }
+  for (const line of formatEvidenceReport(items)) {
+    process.stdout.write(`${line}\n`);
+  }
+  return EXIT_OK;
+}
+
+/** `agentkit trust list|approve|revoke` (spec §10.2, §14). */
+async function trustCommand(action: 'list' | 'approve' | 'revoke'): Promise<number> {
+  const { layout, repoId, ctx } = resolveRepo();
+  const repoRoot = process.cwd();
+  const config = requireConfig(repoRoot);
+  const digest = checkSetDigest(config.checks);
+
+  if (action === 'list') {
+    let decisionText: string;
+    try {
+      const decision = decideTrust(layout, repoId, digest);
+      decisionText =
+        decision.state === 'trusted'
+          ? `trusted (recordSeq=${decision.recordSeq})`
+          : `untrusted (${decision.reason}${decision.previous !== undefined ? ` previous=${decision.previous}` : ''})`;
+    } catch (error) {
+      throw new CliError(
+        error instanceof Error ? error.message : String(error),
+        EXIT_INTERNAL,
+      );
+    }
+    process.stdout.write(`check-set digest: ${digest}\n`);
+    process.stdout.write(`decision: ${decisionText}\n`);
+    for (const entry of readTrustRecords(layout, repoId)) {
+      const subject =
+        entry.record.subject.kind === 'check-set'
+          ? `check-set ${entry.record.subject.repoId} ${entry.record.subject.digest}`
+          : entry.record.subject.kind;
+      process.stdout.write(
+        `seq=${entry.seq} ${entry.record.decision} ${subject} at=${entry.record.at} via=${entry.record.via}\n`,
+      );
+    }
+    return EXIT_OK;
+  }
+
+  if (action === 'approve') {
+    // §10.2: approval of repo-defined commands requires a real TTY.
+    if (process.stdin.isTTY !== true || process.stdout.isTTY !== true) {
+      process.stderr.write('trust approve requires a TTY; refusing to approve\n');
+      return EXIT_UNSATISFIED;
+    }
+    let decision;
+    try {
+      decision = decideTrust(layout, repoId, digest);
+    } catch (error) {
+      throw new CliError(
+        error instanceof Error ? error.message : String(error),
+        EXIT_INTERNAL,
+      );
+    }
+    if (decision.state === 'trusted') {
+      process.stdout.write(`already trusted: ${digest}\n`);
+      return EXIT_OK;
+    }
+    const confirmed = await askConfirmation(
+      `Trust check-set ${digest} (${decision.reason})? [y/N] `,
+    );
+    if (!confirmed) {
+      process.stdout.write('trust approve cancelled\n');
+      return EXIT_UNSATISFIED;
+    }
+    const seq = await appendTrustRecord(layout, repoId, ctx, {
+      v: 1,
+      subject: { kind: 'check-set', repoId, digest },
+      decision: 'approved',
+      at: new Date().toISOString(),
+      via: 'tty-prompt',
+    });
+    process.stdout.write(`trusted: ${digest} seq=${seq}\n`);
+    return EXIT_OK;
+  }
+
+  // Revoke only reduces trust (fail-closed), so no TTY is required (§10.2).
+  try {
+    const seq = await appendTrustRecord(layout, repoId, ctx, {
+      v: 1,
+      subject: { kind: 'check-set', repoId, digest },
+      decision: 'revoked',
+      at: new Date().toISOString(),
+      via: 'cli-flag',
+    });
+    process.stdout.write(`revoked: ${digest} seq=${seq}\n`);
+    return EXIT_OK;
+  } catch (error) {
+    throw new CliError(
+      error instanceof Error ? error.message : String(error),
+      EXIT_INTERNAL,
+    );
+  }
+}
+
+/** `agentkit uninstall` (spec §14): remove the agentkit hook idempotently. */
+function uninstallCommand(): number {
+  const repoRoot = process.cwd();
+  const hookPath = path.join(resolveHooksDir(repoRoot), 'pre-commit');
+  const action = removeHook(hookPath);
+  process.stdout.write(`uninstall: hook=${action}\n`);
+  return EXIT_OK;
+}
+
 const program = new Command();
 program
   .name('agentkit')
@@ -271,6 +555,72 @@ log
   .description('force-unlock a lock name (requires a TTY)')
   .action(async (name: string) => {
     process.exitCode = await unlockCommand(name);
+  });
+
+program
+  .command('init')
+  .description('detect toolchains, suggest checks, preview (pure plan) and apply')
+  .option('--apply', 'write config, install hook and initialize the store')
+  .action((options: { apply?: boolean }) => {
+    process.exitCode = initCommand(options.apply === true);
+  });
+
+program
+  .command('verify')
+  .description('run the verification pipeline and print the gate result')
+  .option('--tier <tier>', 'edit | stop | commit', 'stop')
+  .action(async (options: { tier?: string }) => {
+    const tier = options.tier ?? 'stop';
+    if (tier !== 'edit' && tier !== 'stop' && tier !== 'commit') {
+      throw new CliError(`invalid tier: ${tier}`, EXIT_INTERNAL);
+    }
+    process.exitCode = await verifyEngineCommand(tier);
+  });
+
+const evidence = program.command('evidence').description('inspect stored evidence');
+
+evidence
+  .command('list')
+  .description('list evidence candidates and their reuse verdicts')
+  .action(() => {
+    process.exitCode = evidenceCommand('list');
+  });
+
+evidence
+  .command('show <checkId>')
+  .description('explain why one check result is or is not reusable')
+  .action((checkId: string) => {
+    process.exitCode = evidenceCommand('show', checkId);
+  });
+
+const trust = program.command('trust').description('check-set trust (spec §10.2)');
+
+trust
+  .command('list')
+  .description('show the check-set digest, decision and trust records')
+  .action(async () => {
+    process.exitCode = await trustCommand('list');
+  });
+
+trust
+  .command('approve')
+  .description('approve the current check-set digest (requires a TTY)')
+  .action(async () => {
+    process.exitCode = await trustCommand('approve');
+  });
+
+trust
+  .command('revoke')
+  .description('revoke approval of the current check-set digest')
+  .action(async () => {
+    process.exitCode = await trustCommand('revoke');
+  });
+
+program
+  .command('uninstall')
+  .description('remove the agentkit pre-commit hook idempotently')
+  .action(() => {
+    process.exitCode = uninstallCommand();
   });
 
 try {

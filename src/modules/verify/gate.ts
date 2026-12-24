@@ -168,10 +168,12 @@ export interface VerifyGateOptions {
 
 export interface VerifyGateOutcome {
   gate: GateResult;
-  /** CheckIds that actually ran this call. */
+  /** CheckIds that were submitted to the runner this call. */
   ran: string[];
   /** CheckIds whose stored evidence was reused (no spawn). */
   reused: string[];
+  /** Evidence actually appended by this call (tier-skipped checks are absent). */
+  fresh: CheckEvidence[];
 }
 
 /**
@@ -268,5 +270,5 @@ export async function verifyGate(
     gate,
   );
 
-  return { gate, ran: toRun.map((check) => check.id), reused };
+  return { gate, ran: toRun.map((check) => check.id), reused, fresh };
 }

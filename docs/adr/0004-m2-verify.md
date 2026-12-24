@@ -176,6 +176,58 @@ Evidence appended by the current `verifyGate` call is trusted (written
 through the verified writer; anchor `chain-only`) and prepended to the
 candidate list so a stable newest-first sort prefers it on equal timestamps.
 
+### D20 — CLI surface and session naming (Phase D)
+
+M2 CLI adds `init [--apply]`, `verify --tier`, `evidence list|show`,
+`trust list|approve|revoke`, `uninstall` (§14). `verify` uses a fixed
+session stream `verify` per repo (one stream keeps loop/gate history
+coherent and within the ≤5-newest-stream candidate window). Exit codes stay
+0/10/20/125.
+
+### D21 — Trust gating inside `verify`
+
+`verify` computes the check-set digest and calls `decideTrust` before
+running: untrusted ⇒ it builds the gate from the same requirements with an
+empty check set, so every requirement is `missing` → `unverified` → exit 20
+and **zero** repo-defined commands run (§10.2). The report prints
+`trust: untrusted (<reason>)`. Approving requires a real TTY (prompt via
+`askConfirmation`, `via: 'tty-prompt'`); `revoke` appends without a TTY
+(`via: 'cli-flag'`) because revocation only reduces trust (fail-closed).
+
+### D22 — Report source semantics
+
+`VerifyReportItem.source` is `reused` (stored evidence accepted), `ran`
+(fresh evidence appended by this call — tier-filtered checks never appear
+here), or `not-run` (nothing eligible: tier filter or trust gate). Status
+comes from the selected candidate; `reason` is `category:reason` from the
+gate item.
+
+### D23 — Hooks directory query
+
+`init`/`uninstall` resolve the hooks dir with a raw
+`git rev-parse --git-path hooks` (spec §14/D6 wording). The M1 hardened
+store helper always passes `-c core.hooksPath=/dev/null` (agentkit git calls
+must never run hooks) which makes `--git-path` report `/dev/null`;
+`rev-parse` itself executes nothing, so the raw query is safe and honors a
+user-configured `core.hooksPath`.
+
+### D24 — `init` plan/apply split
+
+`planInit` is pure (no writes): suggestions from manifests
+(`package.json` scripts lint/typecheck/test/build with lockfile-derived
+package manager; `pom.xml`/`gradle` → mvn/gradle test), config content (only
+when absent — an existing config is never overwritten), the hook plan and
+store-init flag, all rendered as a preview. `applyInit` performs exactly the
+previewed steps; `--apply` is required to write.
+
+### D25 — U7 sample repositories run offline
+
+The Node/TS fixture checks with `node --test` (built-in runner) and the JVM
+fixture with `java src/Main.java` (JDK single-file launch) — no package
+downloads, no network (§15 determinism). Both demonstrate: run → reuse
+(zero new `check.result` records) → pre-commit hook gates a real commit →
+post-commit verify reuses the hook's evidence.
+
 ## Privacy invariants (§13.5, pinned by tests)
 
 Never stored: absolute paths, usernames, hostnames, env values (only HMAC

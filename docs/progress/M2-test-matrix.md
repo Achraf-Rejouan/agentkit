@@ -48,21 +48,21 @@ config-edit invalidation, canary grep).
 
 | ID | Spec bullet (verbatim core) | Planned test(s) | Status |
 |---|---|---|---|
-| M2-T-1a | Digest change → `untrusted: changed` | `test/verify/trust.test.ts › check-set digest change yields untrusted: changed` | planned |
-| M2-T-1b | old approval never covers a new digest | `test/verify/trust.test.ts › approval of an old digest never applies to the new digest` | planned |
-| M2-T-1c | tampered trust file detected | `test/verify/trust.test.ts › tampered _trust stream fails chain verification (decideTrust refuses)` | planned |
-| M2-T-1d | hooks never prompt or run untrusted commands | `test/verify/trust.test.ts › non-interactive verify never prompts; untrusted check set runs built-ins only` (prompt-path TTY coverage via `trust approve` tests) | planned |
-| M2-T-1e | resolved script-body change re-triggers approval | `test/verify/trust.test.ts › edited package.json script body changes check-set digest → re-approval required` | planned |
+| M2-T-1a | Digest change → `untrusted: changed` | `test/verify/trust.test.ts › M2-T-1a: TOFU — first-seen, then trusted after approval` + `› a digest change yields untrusted: changed; old approvals never apply` | **done** (Phase D) |
+| M2-T-1b | old approval never covers a new digest | `test/verify/trust.test.ts › a digest change yields untrusted: changed; old approvals never apply` + `test/cli/trust-cli.test.ts › editing the config changes the digest → untrusted: changed` | **done** (Phase D) |
+| M2-T-1c | tampered trust file detected | `test/verify/trust.test.ts › M2-T-1c: a tampered trust stream is detected and decideTrust refuses` | **done** (Phase D) |
+| M2-T-1d | hooks never prompt or run untrusted commands | `test/cli/verify-cli.test.ts › untrusted verify runs nothing and exits 20` + `test/integration/pre-commit.test.ts › hook blocks an untrusted repo (exit 20) without running checks` + `test/cli/trust-cli.test.ts › approve requires a TTY and refuses non-interactively` | **done** (Phase D) |
+| M2-T-1e | resolved script-body change re-triggers approval | `test/verify/trust.test.ts › M2-T-1e: a resolved script-body change re-triggers approval (check-set digest flips)` | **done** (Phase D) |
 
 ## MASTER §4 M2 required additions
 
 | ID | Requirement | Planned test(s) | Status |
 |---|---|---|---|
-| M2-R-1 | config-edit invalidation (editing committed config changes tree identity and invalidates evidence) | `test/integration/config-edit-invalidation.test.ts › editing .agentkit/config.yml changes identity and evidence is not reusable` | planned |
-| M2-R-2 | end-to-end U7 on two real sample repos (Node/TS + JVM), offline, evidence reuse | `test/integration/u7-node.test.ts › first commit runs checks, second reuses evidence spawning nothing` + `test/integration/u7-jvm.test.ts › same on JVM fixture repo` | planned |
-| M2-R-3 | U3 report content via `verify`/`evidence show` (ran/skipped/errored/stale + why reusable or not) | `test/cli/verify-cli.test.ts › report lists ran, skipped, errored, stale with reasons` + `test/cli/evidence-cli.test.ts › evidence show explains each reuse verdict` | planned |
-| M2-R-4 | canary-secret grep over the whole store after a run | folded into M2-CP-1 (same test greps the entire store after a full `verify` run) | planned |
-| M2-R-5 | pre-commit integration (§17 M2: Git pre-commit integration) | `test/integration/pre-commit.test.ts › hook blocks on unsatisfied exit 10, passes on satisfied, untrusted exits 20` | planned |
-| M2-R-6 | evidence show/list, trust list/approve/revoke CLI (§14) | `test/cli/trust-cli.test.ts › approve requires TTY; list shows states; revoke flips to untrusted` | planned |
+| M2-R-1 | config-edit invalidation (editing committed config changes tree identity and invalidates evidence) | `test/integration/config-edit-invalidation.test.ts › M2-R-1: editing .agentkit/config.yml changes tree identity and evidence is not reusable` | **done** (Phase D) |
+| M2-R-2 | end-to-end U7 on two real sample repos (Node/TS + JVM), offline, evidence reuse | `test/integration/u7-node.test.ts › first verify runs the checks, second reuses evidence spawning nothing, hook commits` + `test/integration/u7-jvm.test.ts › first verify runs the check, second reuses evidence spawning nothing, hook commits` | **done** (Phase D) |
+| M2-R-3 | U3 report content via `verify`/`evidence show` (ran/skipped/errored/stale + why reusable or not) | `test/cli/verify-cli.test.ts › satisfied/tier-skipped/errored/failed report lines` (4 tests) + `test/cli/evidence-cli.test.ts › evidence show explains fresh and stale reuse verdicts` (3 tests) + `test/verify/report.test.ts` (4 tests) | **done** (Phase D) |
+| M2-R-4 | canary-secret grep over the whole store after a run | folded into M2-CP-1 (same test greps the entire store after a full `verify` run) | **done** (Phase A, via CP-1) |
+| M2-R-5 | pre-commit integration (§17 M2: Git pre-commit integration) | `test/integration/pre-commit.test.ts › hook blocks an untrusted repo (exit 20)` + `› hook blocks on unsatisfied (exit 10) and passes on satisfied (exit 0)` + `› init is idempotent, refuses user hooks, uninstall removes only ours` | **done** (Phase D) |
+| M2-R-6 | evidence show/list, trust list/approve/revoke CLI (§14) | `test/cli/trust-cli.test.ts` (5 tests: list/approve-TTY/revoke/changed) + `test/cli/evidence-cli.test.ts` (3 tests) + `test/verify/init.test.ts` (5 tests, init plan/apply) | **done** (Phase D) |
 
 **MISSING: none** (checked at M2 Phase E finalization; this line must stay true).
