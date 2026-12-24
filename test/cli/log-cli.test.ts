@@ -49,7 +49,7 @@ interface CliFixture {
   env: NodeJS.ProcessEnv;
 }
 
-function makeFixture(prefix: string): CliFixture {
+function makeFixture(prefix: string, options: { ensureDirs?: boolean } = {}): CliFixture {
   const base = process.env.AGENTKIT_TEST_ROOT ?? '/tmp/opencode';
   const root = mkdtempSync(path.join(base, prefix));
   const home = path.join(root, 'home');
@@ -66,7 +66,9 @@ function makeFixture(prefix: string): CliFixture {
   const stateRoot = path.join(xdgState, 'agentkit');
   const layout = createLayout(stateRoot);
   const repoId = computeRepoId(path.join(repoDir, '.git'));
-  ensureRepoDirs(layout, repoId);
+  if (options.ensureDirs !== false) {
+    ensureRepoDirs(layout, repoId);
+  }
   return { root, home, repoDir, xdgState, stateRoot, layout, repoId, env };
 }
 
@@ -383,5 +385,29 @@ describe('agentkit log CLI errors (spec §14 exit codes)', () => {
     const result = runCli(fx, ['log', 'verify', 'live']);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('stream live: state=verified');
+  });
+});
+
+describe('agentkit log on an empty store (smoke, spec §14 exit 0)', () => {
+  it('verify and prune both exit 0 when the state directory has no repo dirs yet', () => {
+    const fx = makeFixture('cli-empty-store-', { ensureDirs: false });
+    // Fresh XDG state: do NOT ensureRepoDirs — the store must handle absence.
+    expect(existsSync(fx.layout.repoDir(fx.repoId))).toBe(false);
+
+    const verify = runCli(fx, ['log', 'verify']);
+    expect(verify.status).toBe(0);
+    expect(verify.stdout).toContain('ledger: state=verified recordCount=0');
+
+    const prune = runCli(fx, ['log', 'prune']);
+    expect(prune.status).toBe(0);
+    expect(prune.stdout).toContain('prune: pruned=0');
+    expect(existsSync(fx.layout.repoDir(fx.repoId))).toBe(false);
+  });
+
+  it('unlock refuses without a TTY on an empty store (exit 10)', () => {
+    const fx = makeFixture('cli-empty-unlock-', { ensureDirs: false });
+    const result = runCli(fx, ['log', 'unlock', 'session']);
+    expect(result.status).toBe(10);
+    expect(`${result.stdout}${result.stderr}`.toUpperCase()).toContain('TTY');
   });
 });

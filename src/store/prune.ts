@@ -31,13 +31,28 @@ function isActiveStreamFile(name: string): boolean {
   return name.endsWith('.jsonl') && !name.includes('~') && !name.includes('.corrupt-');
 }
 
+/**
+ * A missing directory lists as empty: on a fresh state root (no repo dirs
+ * yet) `log verify`/`log prune` are no-ops and must exit 0 (spec §14), never
+ * fail with ENOENT.
+ */
+function readdirSafe(fs: FsOps, dir: string): string[] {
+  try {
+    return fs.readdir(dir);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return [];
+    }
+    throw error;
+  }
+}
+
 function streamNameOf(fileName: string): string {
   return fileName.slice(0, -'.jsonl'.length);
 }
 
 function listActiveStreams(layout: StoreLayout, repoId: string, fs: FsOps): string[] {
-  return fs
-    .readdir(layout.streamsDir(repoId))
+  return readdirSafe(fs, layout.streamsDir(repoId))
     .filter((name) => isActiveStreamFile(name))
     .map(streamNameOf)
     .sort();
@@ -163,7 +178,7 @@ export async function pruneStreams(
       }
       fs.rm(file, { force: true });
       const prefix = `${stream}~`;
-      for (const entry of fs.readdir(layout.streamsDir(repoId))) {
+      for (const entry of readdirSafe(fs, layout.streamsDir(repoId))) {
         if (entry.startsWith(prefix) && entry.endsWith('.jsonl')) {
           fs.rm(path.join(layout.streamsDir(repoId), entry), { force: true });
         }
@@ -176,7 +191,7 @@ export async function pruneStreams(
 
   // Blob GC: keep only blobs referenced by the stream files that remain.
   const referenced = new Set<string>();
-  for (const entry of fs.readdir(layout.streamsDir(repoId))) {
+  for (const entry of readdirSafe(fs, layout.streamsDir(repoId))) {
     if (!entry.endsWith('.jsonl')) {
       continue;
     }
