@@ -12,24 +12,25 @@ config-edit invalidation, canary grep).
 
 | ID | Spec bullet (verbatim core) | Planned test(s) | Status |
 |---|---|---|---|
-| M2-CP-1 | A canary secret planted in env, argv and command output never appears in any store file (grep the entire store) | `test/security/canary-privacy.test.ts › env, argv and output canary never appears in any store file (grep whole store)` | planned |
-| M2-CP-2 | No absolute path, username or hostname in any log line | `test/security/canary-privacy.test.ts › no absolute path, username or hostname in any log line after verify` + `test/security/canary-privacy.test.ts › evidence records carry repo-relative cwd only` | planned |
-| M2-CP-3a | Fingerprints: linked worktrees equal | `test/verify/exec-key.test.ts › linked worktrees produce equal execKey` | planned |
-| M2-CP-3b | clones without `affects` equal but stores separate | `test/verify/exec-key.test.ts › clones without affects share execKey but not store` | planned |
-| M2-CP-3c | clones with `affects` differ | `test/verify/exec-key.test.ts › clones with differing affects produce different execKey` | planned |
-| M2-CP-3d | wrong-salt dictionary guess fails | `test/verify/exec-key.test.ts › HMAC with a different salt never reproduces the digest (dictionary guess fails)` | planned |
-| M2-CP-3e | declared-tool upgrade flips the key; undeclared does not (documented); `mvn` upgrade does not invalidate a `tsc` check | `test/verify/exec-key.test.ts › declared tool version bump flips execKey` + `› undeclared tool bump leaves execKey unchanged` + `› mvn upgrade does not invalidate a tsc check` | planned |
-| M2-CP-3f | agentkit release bump without `runnerSchema` bump does not invalidate | `test/verify/exec-key.test.ts › release version change without runnerSchema bump keeps execKey` | planned |
-| M2-CP-4a | Secret-looking name in `affects` rejected | `test/verify/config.test.ts › secret-named env.affects entry is rejected` | planned |
-| M2-CP-4b | credential-like value warns | `test/verify/config.test.ts › credential-like env.affects value warns to use requires` | planned |
-| M2-CP-4c | salt absent from diagnostics export | `test/verify/exec-key.test.ts › diagnostics output never contains the salt` | planned |
+| M2-CP-1 | A canary secret planted in env, argv and command output never appears in any store file (grep the entire store) | `test/security/canary-privacy.test.ts › env, argv and output canary never appears in any store file (grep whole store)` | partial — env+argv greps green; output canary joins in Phase B (runner) |
+| M2-CP-2 | No absolute path, username or hostname in any log line | `test/security/canary-privacy.test.ts › no absolute path, username or hostname in any log line after verify` + `test/security/canary-privacy.test.ts › evidence records carry repo-relative cwd only` | **done** (Phase A) |
+| M2-CP-3a | Fingerprints: linked worktrees equal | `test/verify/exec-key.test.ts › linked worktrees produce equal execKey` | **done** (Phase A) |
+| M2-CP-3b | clones without `affects` equal but stores separate | `test/verify/exec-key.test.ts › clones without affects share execKey but not store` | **done** (Phase A) |
+| M2-CP-3c | clones with `affects` differ | `test/verify/exec-key.test.ts › clones with differing affects produce different execKey` | **done** (Phase A) |
+| M2-CP-3d | wrong-salt dictionary guess fails | `test/verify/exec-key.test.ts › HMAC with a different salt never reproduces the digest (dictionary guess fails)` | **done** (Phase A) |
+| M2-CP-3e | declared-tool upgrade flips the key; undeclared does not (documented); `mvn` upgrade does not invalidate a `tsc` check | `test/verify/exec-key.test.ts › declared tool version bump flips execKey` + `› undeclared tool bump leaves execKey unchanged` + `› mvn upgrade does not invalidate a tsc check` | **done** (Phase A) |
+| M2-CP-3f | agentkit release bump without `runnerSchema` bump does not invalidate | `test/verify/exec-key.test.ts › release version change without runnerSchema bump keeps execKey` | **done** (Phase A) |
+| M2-CP-4a | Secret-looking name in `affects` rejected | `test/verify/config.test.ts › secret-named env.affects entry is rejected` | **done** (Phase A) |
+| M2-CP-4b | credential-like value warns | `test/verify/config.test.ts › credential-like env.affects value warns to use requires` | **done** (Phase A) |
+| M2-CP-4c | salt absent from diagnostics export | `test/verify/exec-key.test.ts › diagnostics output never contains the salt` | **done** (Phase A) |
+| M2-CP-5 | Redaction regressions tested against a synthetic-secret corpus (§13.5, ADR-0004 D2) | `test/schema/redact.test.ts › synthetic-secret corpus, benign passthrough, idempotency, linear-time` | **done** (Phase A) |
 
 ## Validity and gate (§15.2 lines 1007–1008)
 
 | ID | Spec bullet (verbatim core) | Planned test(s) | Status |
 |---|---|---|---|
-| M2-VG-1a | Each keyed factor flips reuse | `test/verify/reuse.test.ts › each ExecParts factor change flips reuse (runnerSchema, definition, cwd, toolchain, env, extraInputs, platform — table-driven)` | planned |
-| M2-VG-1b | each non-keyed factor does not (timeout, label, unrelated env var, repo location, session id, policy change) | `test/verify/reuse.test.ts › each non-keyed factor leaves reuse intact (timeout, label, unrelated env var, repo location, session id, policy change — table-driven)` | planned |
+| M2-VG-1a | Each keyed factor flips reuse | `test/verify/reuse.test.ts › each ExecParts factor change flips reuse (runnerSchema, definition, cwd, toolchain, env, extraInputs, platform — table-driven)` | execKey-level **done** (Phase A `exec-key.test.ts`); reuse-level test lands Phase C |
+| M2-VG-1b | each non-keyed factor does not (timeout, label, unrelated env var, repo location, session id, policy change) | `test/verify/reuse.test.ts › each non-keyed factor leaves reuse intact (timeout, label, unrelated env var, repo location, session id, policy change — table-driven)` | execKey-level **done** (Phase A `exec-key.test.ts`); reuse-level test lands Phase C |
 | M2-VG-2a | Policy change recomputes the gate without re-running checks | `test/verify/gate.test.ts › policy change recomputes gate; runner invoked 0 times` | planned |
 | M2-VG-2b | `error`/`skipped` never reused | `test/verify/reuse.test.ts › error evidence is never reused` + `› skipped evidence is never reused` | planned |
 | M2-VG-2c | fresh `failed` reused | `test/verify/reuse.test.ts › fresh failed result is reused (loop stop)` | planned |

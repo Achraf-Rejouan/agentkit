@@ -1,4 +1,4 @@
-import { createHash, randomBytes as nodeRandomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes as nodeRandomBytes } from 'node:crypto';
 import { canonicalize } from './canonicalize.js';
 
 export type Hash = `sha256:${string}`;
@@ -6,6 +6,15 @@ export type Hash = `sha256:${string}`;
 export function hash(value: unknown): Hash {
   const digest = createHash('sha256').update(canonicalize(value), 'utf8').digest('hex');
   return `sha256:${digest}`;
+}
+
+/**
+ * Store-local keyed digest (spec §8.1, §13.5): HMAC-SHA256 keyed with the
+ * 32-byte store salt over `name\0value`-style material. The salt never leaves
+ * the store; digests are safe to persist in evidence and logs.
+ */
+export function hmacSha256(key: Buffer | string, data: string): Hash {
+  return `sha256:${createHmac('sha256', key).update(data, 'utf8').digest('hex')}`;
 }
 
 export interface Sha256Hasher {
