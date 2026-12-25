@@ -1,0 +1,127 @@
+# ADR-0005: M3 hook path and first adapter (OpenCode)
+
+- **Status:** Accepted (pre-approved decisions D1–D10; implementation notes
+  appended as phases complete)
+- **Date:** 2026-12-25
+- **Milestone:** M3 (PROJECT_SPEC §4.4, §5.2, §9.3–§9.5, §10.3, §11, §12,
+  §15.2 "Failure, fallback and planning" + "Adapters", §17 M3; MASTER §4 M3)
+- **Deciders:** maintainer (pre-approved D1–D10), agent (implementation notes)
+
+## Context
+
+M2 shipped the standalone verification engine and Git pre-commit hook. M3
+adds the hook path and the first agent adapter. The spec §11.6/§17 text names
+Claude Code, but the maintainer's pre-approved rulings choose OpenCode first
+(the agent used daily) and adjust M3 scope: M3 installs post-tool edit
+feedback, the completion gate and session observe, but **not** pre-tool
+enforcement (Guard arrives in M4). The proposed spec amendment is recorded in
+`docs/UNRESOLVED.md`; `PROJECT_SPEC.md` is frozen and not edited.
+
+## Dependency justification (one line, §16)
+
+- **`esbuild` 0.28.2 (exact, devDependency)** — bundles the dependency-free
+  CommonJS hook bootstrap (with every adapter's static fallback data) and the
+  main entry; published 2026-08-08, satisfies the 24-hour release-age policy.
+  This is the only new dependency in M3.
+
+## Decisions (pre-approved D1–D10)
+
+### D1 — First adapter is OpenCode
+
+The first adapter is OpenCode. Rationale: it is the agent used daily; E2
+evidence (third-party sources) says `tool.execute.before` can block by
+throwing and `session.idle` can only soft re-prompt. The proposed spec
+amendment to §11.6 and the M3 adapter notes is recorded in
+`docs/UNRESOLVED.md` for the maintainer to apply.
+
+### D2 — M3 install does not subscribe `tool.execute.before`
+
+Guard is M4. M3 subscribes to `tool.execute.after` (edit-tier feedback),
+`session.idle` (completion gate), `session.created` (observe) and
+`file.edited` if the recorder shows it carries paths. Capabilities, planner
+output and `doctor` state plainly that pre-tool enforcement is "not installed
+(Guard arrives in M4)".
+
+### D3 — Binding kind `in-process-plugin`, one self-contained generated plugin
+
+`render()` generates ONE self-contained plain-JS plugin file (no imports other
+than Node built-ins and what OpenCode provides) with absolute paths to the
+node executable and the hook bootstrap baked in. For each event the plugin
+spawns the bootstrap WITHOUT a shell (argv `--agent opencode --event
+<native-event> [--class ...]`), writes the event JSON to stdin, reads its
+stdout/exit code, and maps the result: for gate-class events exit code 2 ⇒
+throw `Error(reason)`; launch failure ⇒ fail closed for gate class, fail open
+for completion/observe (per §11.4). `wrapper: 'none'`.
+
+### D4 — Completion gate is feedback-retry
+
+On `session.idle` the plugin asks agentkit for the turn.end decision; if the
+gate is unsatisfied it re-prompts the session via the OpenCode client with
+the report. Hard rules independent of agentkit: at most `maxBlocks` (default
+2) re-prompts per user turn tracked in plugin memory; never re-prompt on a
+`session.idle` caused by the plugin's own re-prompt beyond that cap; set
+`event.continuation=true` on events following a plugin-initiated re-prompt.
+Effect: feedback-retry, strength `'feedback'`, confidence from the recorder
+probes. If the recorder shows the plugin cannot re-prompt, implement the
+completion gate as notify-only and record the gap honestly (planner and
+doctor must say so). The git pre-commit gate remains the hard backstop.
+
+### D5 — Edit-tier feedback
+
+On `tool.execute.after` for edit/write tools run the edit-tier checks (§9.3
+tier `edit`) on the edited paths and append the short report to the tool
+output if the recorder shows that is possible; otherwise record the gap.
+
+### D6 — Spec-undefined types defined in `src/schema`
+
+Types the spec leaves undefined (`ParseCtx`, `AdapterEnv`, `Opts`,
+`ChangePlan`, `ApplyResult`, `ProbeResult`, `PluginOpts`, `GeneratedFile`,
+`Intent`) are defined now in `src/schema` (Zod where serializable, TS-only
+otherwise), minimal, closing M0-02. They are not widened beyond what M3 needs.
+
+### D7 — Guard slot is injectable; production M3 has no Guard
+
+Guard does not exist yet: the pipeline treats the Guard slot as an injectable
+module. Failure-table tests use a stub guard that crashes, times out, or
+returns garbage. In production M3 wiring the Guard slot is empty and no
+pre-tool event is subscribed, so nothing is ever labelled `'evaluated'` by a
+Guard that does not exist.
+
+### D8 — Dependency-free CommonJS bootstrap bundle
+
+The bootstrap is dependency-free CommonJS, built with esbuild into
+`dist/hook-bootstrap.cjs` together with the static fallback data of every
+adapter. A CI-run test inspects the bundle and fails if it requires anything
+except Node built-ins. The main bundle is built separately and loaded lazily.
+
+### D9 — `init --agent opencode` and `doctor`
+
+`agentkit init --agent opencode [--scope user|project] [--apply]`: pure plan
+with a diff preview first; apply is idempotent, writes between marker
+comments, keeps a backup, and never overwrites a user-authored file;
+`uninstall` removes only agentkit content. Default scope is user; plugin
+location comes from recorder findings and OpenCode docs (verified, not
+guessed). `doctor` (no `--live`): installation state per scope, plugin file
+digest vs expected, node path validity, store permissions, log and ledger
+verification of recent streams, lock state, probe result, trust states,
+`degraded.log` counts, and the configured-vs-verified block truth table
+(everything `configured-only`/`unknown` until the M4 canary).
+
+### D10 — Experiment E1 benchmark
+
+Add `agentkit bench hook` (or a script) measuring bootstrap cold start (node
+startup + classification + fallback path + a full pipeline run) p50/p95;
+record results in `docs/benchmarks.md`; not gating.
+
+## Implementation notes
+
+(Filled in Phases A–E; any deviation is recorded in `docs/UNRESOLVED.md`.)
+
+## Consequences
+
+- M3 acceptance: U1, U2 and U3 pass via the fake hook harness; bootstrap tests
+  pass; a manual run with the real agent demonstrates feedback and a gate
+  block; `doctor` reports `configured-only` until the M4 live canary.
+- Guard behavior (U4–U6), live canary and second agent remain M4/M5.
+- Known limitation: completion gate is soft (`feedback-retry`); the git
+  pre-commit gate is the hard backstop.
