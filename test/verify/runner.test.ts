@@ -75,7 +75,7 @@ function run(
     repoId: fx.repoId,
     lockCtx: fx.ctx,
     session: 'session',
-    env: {},
+    env: process.env,
     ...overrides,
   });
 }

@@ -63,7 +63,7 @@ describe('context and privacy (spec §15.2 "Context and privacy", §13.5)', () =
       check,
       salt,
       repoDir,
-      env: { DEPLOY_URL: envCanary },
+      env: { ...process.env, DEPLOY_URL: envCanary },
       probe: (tool) => (tool === 'node' ? 'v26.0.0' : undefined),
     });
 
@@ -152,8 +152,12 @@ describe('context and privacy (spec §15.2 "Context and privacy", §13.5)', () =
     });
 
     const store = grepStore(fx.stateRoot);
-    expect(store).not.toContain(username);
-    expect(store).not.toContain(hostname);
+    // Whole-token match: e.g. CI's username "runner" is a substring of the
+    // legitimate schema field `runnerSchema`, which is not an identity leak.
+    const token = (value: string): RegExp =>
+      new RegExp(`(?<![A-Za-z0-9_])${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_])`);
+    expect(store).not.toMatch(token(username));
+    expect(store).not.toMatch(token(hostname));
     expect(store).not.toContain(`/home/${username}`);
     expect(store).not.toContain(repoDir);
     expect(store).not.toContain(fx.stateRoot);
