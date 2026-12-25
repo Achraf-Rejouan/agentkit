@@ -117,6 +117,23 @@ record results in `docs/benchmarks.md`; not gating.
 
 (Filled in Phases A–E; any deviation is recorded in `docs/UNRESOLVED.md`.)
 
+### Phase 0 — environment note (OpenCode V2 API)
+
+The installed OpenCode is v2.6.6 (`@opencode/cli` 2.6.6), whose plugin API is
+V2: a default-exported object with `id` and `setup(ctx)`, tool interception via
+`ctx.tool.hook("execute.before" | "execute.after")`, event stream via
+`ctx.event.subscribe()` (events carry `data`, not `properties`; `session.idle`
+and `file.edited`/`filesystem.changed` exist in the schema; the subscribe list
+has `session.idle` and `filesystem.changed`), and `ctx.session.prompt` for
+re-prompts. The pre-approved hints and D3/D4 described the V1 hook names
+(`tool.execute.before/after`, `session.idle` via catch-all `event` hook).
+The Phase 0 recorder implements both V2 (`id`+`setup`) and V1 (`server()`)
+entrypoints; recorder probes P1–P4 will settle the exact semantics before the
+production adapter in Phase D. This changes adapter API shape, not the D2–D5
+semantics (no pre-tool subscription in M3; edit-tier feedback after edit/write
+tool calls; completion gate feedback-retry with hard `maxBlocks` re-prompt cap,
+continuation flag, and honest notify-only fallback if re-prompt is impossible).
+
 ## Consequences
 
 - M3 acceptance: U1, U2 and U3 pass via the fake hook harness; bootstrap tests

@@ -4,3 +4,6 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 .test-build/
+
+# M3 local-only OpenCode recordings
+fixtures/opencode/raw-local/
