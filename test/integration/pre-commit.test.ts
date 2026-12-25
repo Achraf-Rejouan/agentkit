@@ -3,14 +3,17 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { loadConfig } from '../../src/modules/verify/config.js';
-import { HOOK_COMMAND, HOOK_MARKER } from '../../src/modules/verify/hook.js';
+import {
+  HOOK_BEGIN_MARKER,
+  HOOK_END_MARKER,
+} from '../../src/modules/verify/hook.js';
 import {
   appendTrustRecord,
   checkSetDigest,
 } from '../../src/modules/verify/trust.js';
 import {
+  cliPath,
   git,
-  makeAgentkitShim,
   makeCliFixture,
   makeCtx,
   runCli,
@@ -56,19 +59,14 @@ async function approve(fx: CliFixture): Promise<void> {
   });
 }
 
-/** One `git commit` attempt with the `agentkit` shim on PATH (hook resolves). */
+/** One `git commit` attempt: the hook runs with baked absolute paths, no PATH shim. */
 function commit(
   fx: CliFixture,
-  shim: string,
   message: string,
 ): { status: number | null; stdout: string; stderr: string } {
-  const env: NodeJS.ProcessEnv = {
-    ...fx.env,
-    PATH: `${shim}${path.delimiter}${fx.env.PATH ?? ''}`,
-  };
   const result = spawnSync('git', ['commit', '-m', message], {
     cwd: fx.repoDir,
-    env,
+    env: fx.env,
     encoding: 'utf8',
     timeout: 120_000,
   });
@@ -84,12 +82,16 @@ describe('git pre-commit integration (spec §14 init/uninstall, §17 M2; M2-R-5)
     const fx = makeCliFixture('precommit-untrusted-', {
       files: { '.agentkit/config.yml': PASS_CONFIG, 'a.txt': 'one\n' },
     });
-    const shim = makeAgentkitShim();
     expect(runCli(fx, ['init', '--apply']).status).toBe(0);
     expect(existsSync(hookPath(fx))).toBe(true);
+    const hook = readFileSync(hookPath(fx), 'utf8');
+    expect(hook).toContain(HOOK_BEGIN_MARKER);
+    expect(hook).toContain(HOOK_END_MARKER);
+    expect(hook).toContain(process.execPath);
+    expect(hook).toContain(cliPath);
 
     git(fx, ['add', '-A']);
-    const attempt = commit(fx, shim, 'should not land');
+    const attempt = commit(fx, 'should not land');
     expect(attempt.status).not.toBe(0);
     expect(attempt.stdout + attempt.stderr).toContain('untrusted (first-seen)');
     expect(attempt.stdout + attempt.stderr).toContain('verdict=unverified');
@@ -103,12 +105,11 @@ describe('git pre-commit integration (spec §14 init/uninstall, §17 M2; M2-R-5)
     const fx = makeCliFixture('precommit-gate-', {
       files: { '.agentkit/config.yml': FAIL_CONFIG, 'a.txt': 'one\n' },
     });
-    const shim = makeAgentkitShim();
     expect(runCli(fx, ['init', '--apply']).status).toBe(0);
     await approve(fx);
 
     git(fx, ['add', '-A']);
-    const blocked = commit(fx, shim, 'failing checks');
+    const blocked = commit(fx, 'failing checks');
     expect(blocked.status).not.toBe(0);
     expect(blocked.stdout + blocked.stderr).toContain('verdict=unsatisfied');
     expect(blocked.stdout + blocked.stderr).toContain('status=failed');
@@ -121,7 +122,7 @@ describe('git pre-commit integration (spec §14 init/uninstall, §17 M2; M2-R-5)
     );
     await approve(fx);
     git(fx, ['add', '-A']);
-    const landed = commit(fx, shim, 'passing checks');
+    const landed = commit(fx, 'passing checks');
     expect(landed.status).toBe(0);
     expect(landed.stdout + landed.stderr).toContain('verdict=satisfied');
     expect(git(fx, ['log', '--oneline'])).toContain('passing checks');
@@ -133,7 +134,8 @@ describe('git pre-commit integration (spec §14 init/uninstall, §17 M2; M2-R-5)
     });
     expect(runCli(fx, ['init', '--apply']).status).toBe(0);
     const first = readFileSync(hookPath(fx), 'utf8');
-    expect(first).toContain('# agentkit pre-commit');
+    expect(first).toContain(HOOK_BEGIN_MARKER);
+    expect(first).toContain(HOOK_END_MARKER);
 
     // Second apply: already installed, config untouched.
     const again = runCli(fx, ['init', '--apply']);
@@ -153,14 +155,17 @@ describe('git pre-commit integration (spec §14 init/uninstall, §17 M2; M2-R-5)
 
     // Put our marker block back (init refuses to touch a user hook, by
     // design), then uninstall removes exactly the agentkit block.
-    writeFileSync(hookPath(fx), `#!/bin/sh\n${HOOK_MARKER}\n${HOOK_COMMAND}\n`, {
-      mode: 0o755,
-    });
+    writeFileSync(
+      hookPath(fx),
+      `#!/bin/sh\n${HOOK_BEGIN_MARKER}\nexec '/usr/bin/node' '/opt/cli.js' verify --tier commit\n${HOOK_END_MARKER}\n`,
+      { mode: 0o755 },
+    );
     const removed = runCli(fx, ['uninstall']);
     expect(removed.stdout).toContain('hook=remove');
     const after = readFileSync(hookPath(fx), 'utf8');
     expect(after).toContain('#!/bin/sh');
-    expect(after).not.toContain(HOOK_MARKER);
-    expect(after).not.toContain(HOOK_COMMAND);
+    expect(after).not.toContain(HOOK_BEGIN_MARKER);
+    expect(after).not.toContain(HOOK_END_MARKER);
+    expect(after).not.toContain('verify --tier commit');
   }, 120_000);
 });

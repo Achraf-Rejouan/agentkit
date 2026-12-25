@@ -363,7 +363,13 @@ function initCommand(apply: boolean): number {
   const hookPath = path.join(resolveHooksDir(repoRoot), 'pre-commit');
   const storeExists = existsSync(layout.streamsDir(repoId));
 
-  const plan = planInit({ repoDir: repoRoot, hookPath, storeExists });
+  const plan = planInit({
+    repoDir: repoRoot,
+    hookPath,
+    storeExists,
+    nodePath: process.execPath,
+    cliPath: path.resolve(process.argv[1] ?? ''),
+  });
   process.stdout.write('init plan:\n');
   for (const line of plan.preview) {
     process.stdout.write(`  ${line}\n`);

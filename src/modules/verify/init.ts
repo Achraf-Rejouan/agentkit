@@ -127,11 +127,16 @@ export function planInit(options: {
   repoDir: string;
   hookPath: string;
   storeExists: boolean;
+  nodePath: string;
+  cliPath: string;
 }): InitPlan {
   const configPath = path.join(options.repoDir, CONFIG_RELATIVE_PATH);
   const existing = existsSync(configPath) ? readFileSync(configPath, 'utf8') : undefined;
   const suggested = suggestChecks(options.repoDir);
-  const hook = planHook(options.hookPath);
+  const hook = planHook(options.hookPath, {
+    nodePath: options.nodePath,
+    cliPath: options.cliPath,
+  });
 
   const preview: string[] = [];
   if (existing !== undefined) {

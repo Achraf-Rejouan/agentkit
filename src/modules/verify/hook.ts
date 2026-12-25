@@ -2,13 +2,24 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 /**
  * Pre-commit hook wiring (spec §14 `init`/`uninstall`; ADR-0004 D6):
- * marker-comment block calling `agentkit verify --tier commit` directly
- * (M3's bootstrap replaces it later). Idempotent install, never clobbers an
- * existing hook without the marker, diff preview before write.
+ * marker-comment block (begin/end) calling the CLI with absolute paths to
+ * the Node executable and CLI entry script — no PATH lookup. Idempotent
+ * install, never clobbers an existing hook without our markers, diff
+ * preview before write.
  */
 
+export const HOOK_BEGIN_MARKER = '# agentkit pre-commit begin';
+export const HOOK_END_MARKER = '# agentkit pre-commit end';
+/** Legacy single-line marker (previous M2 install format); still recognized. */
 export const HOOK_MARKER = '# agentkit pre-commit';
 export const HOOK_COMMAND = 'agentkit verify --tier commit';
+
+export interface HookCommand {
+  /** Absolute path to the Node executable. */
+  nodePath: string;
+  /** Absolute path to the agentkit CLI entry script. */
+  cliPath: string;
+}
 
 export type HookAction = 'install' | 'update' | 'already' | 'refuse' | 'remove' | 'absent';
 
@@ -23,39 +34,75 @@ export interface HookPlan {
   diff: string;
 }
 
-function block(): string {
-  return `${HOOK_MARKER}\n${HOOK_COMMAND}`;
+/** POSIX single-quote a path for a `#!/bin/sh` script. */
+function shQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-/** Remove exactly the marker block (marker line through its command line). */
+/** Absolute-path command line used inside the marker block. */
+export function renderHookCommand(command: HookCommand): string {
+  return `exec ${shQuote(command.nodePath)} ${shQuote(command.cliPath)} verify --tier commit`;
+}
+
+function block(command: HookCommand): string {
+  return `${HOOK_BEGIN_MARKER}\n${renderHookCommand(command)}\n${HOOK_END_MARKER}`;
+}
+
+function hasMarkers(content: string): boolean {
+  return (
+    content.includes(HOOK_BEGIN_MARKER) ||
+    content.includes(HOOK_END_MARKER) ||
+    content.split('\n').includes(HOOK_MARKER)
+  );
+}
+
+/**
+ * Remove exactly the agentkit block between begin/end markers (or the legacy
+ * single-marker + command lines). Leaves any surrounding content untouched.
+ */
 export function removeHookBlock(content: string): string {
   const lines = content.split('\n');
-  const markerIndex = lines.indexOf(HOOK_MARKER);
-  if (markerIndex === -1) {
-    return content;
-  }
-  let endIndex = markerIndex;
-  for (let index = markerIndex + 1; index < lines.length; index += 1) {
-    if (lines[index] === HOOK_COMMAND) {
-      endIndex = index;
-      break;
+
+  const begin = lines.indexOf(HOOK_BEGIN_MARKER);
+  if (begin !== -1) {
+    let end = begin;
+    for (let index = begin + 1; index < lines.length; index += 1) {
+      if (lines[index] === HOOK_END_MARKER) {
+        end = index;
+        break;
+      }
     }
+    lines.splice(begin, end - begin + 1);
+    return lines.join('\n');
   }
-  lines.splice(markerIndex, endIndex - markerIndex + 1);
-  return lines.join('\n');
+
+  const legacy = lines.indexOf(HOOK_MARKER);
+  if (legacy !== -1) {
+    let end = legacy;
+    for (let index = legacy + 1; index < lines.length; index += 1) {
+      if (lines[index] === HOOK_COMMAND) {
+        end = index;
+        break;
+      }
+    }
+    lines.splice(legacy, end - legacy + 1);
+    return lines.join('\n');
+  }
+
+  return content;
 }
 
-function withBlock(existing: string | undefined): string {
+function withBlock(existing: string | undefined, command: HookCommand): string {
   if (existing === undefined || existing === '') {
-    return `#!/bin/sh\n${block()}\n`;
+    return `#!/bin/sh\n${block(command)}\n`;
   }
   const base = existing.endsWith('\n') ? existing : `${existing}\n`;
-  return `${base}${block()}\n`;
+  return `${base}${block(command)}\n`;
 }
 
 function diffLines(action: HookAction, existing: string | undefined, next: string): string {
   if (action === 'refuse') {
-    return `! existing hook without ${HOOK_MARKER} — refusing to modify`;
+    return `! existing hook without ${HOOK_BEGIN_MARKER} — refusing to modify`;
   }
   if (action === 'already') {
     return '= hook already installed';
@@ -71,14 +118,15 @@ function diffLines(action: HookAction, existing: string | undefined, next: strin
 }
 
 /** Pure plan: read the hook path and decide the action (no writes). */
-export function planHook(hookPath: string): HookPlan {
+export function planHook(hookPath: string, command: HookCommand): HookPlan {
   let existing: string | undefined;
   if (existsSync(hookPath)) {
     existing = readFileSync(hookPath, 'utf8');
   }
+  const blockText = block(command);
 
   if (existing === undefined || existing === '') {
-    const next = withBlock(existing);
+    const next = withBlock(existing, command);
     return {
       hookPath,
       action: 'install',
@@ -88,7 +136,7 @@ export function planHook(hookPath: string): HookPlan {
     };
   }
 
-  if (existing.includes(block())) {
+  if (existing.includes(blockText)) {
     return {
       hookPath,
       action: 'already',
@@ -97,7 +145,7 @@ export function planHook(hookPath: string): HookPlan {
       diff: diffLines('already', existing, existing),
     };
   }
-  if (!existing.includes(HOOK_MARKER)) {
+  if (!hasMarkers(existing)) {
     // Never clobber or chain onto a user-authored hook (D6).
     return {
       hookPath,
@@ -107,7 +155,7 @@ export function planHook(hookPath: string): HookPlan {
       diff: diffLines('refuse', existing, existing),
     };
   }
-  const next = withBlock(removeHookBlock(existing));
+  const next = withBlock(removeHookBlock(existing), command);
   return {
     hookPath,
     action: 'update',
@@ -133,7 +181,7 @@ export function removeHook(hookPath: string): HookAction {
     return 'absent';
   }
   const existing = readFileSync(hookPath, 'utf8');
-  if (!existing.includes(HOOK_MARKER)) {
+  if (!hasMarkers(existing)) {
     return 'absent';
   }
   const next = removeHookBlock(existing);

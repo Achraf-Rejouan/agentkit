@@ -10,7 +10,6 @@ import {
 import {
   countCheckResults,
   git,
-  makeAgentkitShim,
   makeCliFixture,
   makeCtx,
   runCli,
@@ -80,7 +79,6 @@ describe('U7 on a JVM sample repo (spec §17.1, §17 M2; M2-R-2)', () => {
 
     // The pre-commit hook gates a real commit on this sample repo (offline).
     expect(runCli(fx, ['init', '--apply']).status).toBe(0);
-    const shim = makeAgentkitShim();
     appendFileSync(
       path.join(fx.repoDir, 'src', 'Main.java'),
       'class Extra {}\n',
@@ -88,7 +86,7 @@ describe('U7 on a JVM sample repo (spec §17.1, §17 M2; M2-R-2)', () => {
     git(fx, ['add', '-A']);
     const commit = spawnSync('git', ['commit', '-m', 'add Extra'], {
       cwd: fx.repoDir,
-      env: { ...fx.env, PATH: `${shim}${path.delimiter}${fx.env.PATH ?? ''}` },
+      env: fx.env,
       encoding: 'utf8',
       timeout: 120_000,
     });

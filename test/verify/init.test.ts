@@ -7,7 +7,15 @@ import {
   planInit,
   suggestChecks,
 } from '../../src/modules/verify/init.js';
-import { HOOK_COMMAND, HOOK_MARKER } from '../../src/modules/verify/hook.js';
+import {
+  HOOK_BEGIN_MARKER,
+  HOOK_END_MARKER,
+  renderHookCommand,
+} from '../../src/modules/verify/hook.js';
+
+const NODE_PATH = '/usr/local/bin/node';
+const CLI_PATH = '/opt/agentkit/dist/cli.js';
+const hookOpts = { nodePath: NODE_PATH, cliPath: CLI_PATH };
 
 function makeRepo(prefix: string, files: Record<string, string>): string {
   const dir = makeTempDir(prefix);
@@ -70,7 +78,7 @@ describe('init pure plan and apply (spec §14 "preview diff (pure plan)"; D9)', 
     mkdirSync(path.dirname(hookPath), { recursive: true });
     const configPath = path.join(repoDir, '.agentkit', 'config.yml');
 
-    const plan = planInit({ repoDir, hookPath, storeExists: false });
+    const plan = planInit({ repoDir, hookPath, storeExists: false, ...hookOpts });
     // Pure: nothing written by planning.
     expect(existsSync(configPath)).toBe(false);
     expect(existsSync(hookPath)).toBe(false);
@@ -92,9 +100,19 @@ describe('init pure plan and apply (spec §14 "preview diff (pure plan)"; D9)', 
     expect(config).toContain('version: 1');
     expect(config).toContain('test:');
     const hook = readFileSync(hookPath, 'utf8');
-    expect(hook).toContain(HOOK_MARKER);
-    expect(hook).toContain(HOOK_COMMAND);
     expect(hook.startsWith('#!/bin/sh')).toBe(true);
+    expect(hook).toContain(HOOK_BEGIN_MARKER);
+    expect(hook).toContain(HOOK_END_MARKER);
+    const command = renderHookCommand(hookOpts);
+    expect(command).toContain(NODE_PATH);
+    expect(command).toContain(CLI_PATH);
+    expect(command).toContain('verify --tier commit');
+    const beginAt = hook.indexOf(HOOK_BEGIN_MARKER);
+    const commandAt = hook.indexOf(command);
+    const endAt = hook.indexOf(HOOK_END_MARKER);
+    expect(beginAt).toBeGreaterThanOrEqual(0);
+    expect(commandAt).toBeGreaterThan(beginAt);
+    expect(endAt).toBeGreaterThan(commandAt);
   });
 
   it('M2-init-4: init is idempotent and never overwrites an existing config', () => {
@@ -105,7 +123,7 @@ describe('init pure plan and apply (spec §14 "preview diff (pure plan)"; D9)', 
     const hookPath = path.join(repoDir, '.git', 'hooks', 'pre-commit');
     mkdirSync(path.dirname(hookPath), { recursive: true });
 
-    const plan = planInit({ repoDir, hookPath, storeExists: true });
+    const plan = planInit({ repoDir, hookPath, storeExists: true, ...hookOpts });
     expect(plan.existingConfig).toBeDefined();
     expect(plan.nextConfig).toBeUndefined();
     expect(plan.preview[0]).toContain('already exists');
@@ -115,7 +133,7 @@ describe('init pure plan and apply (spec §14 "preview diff (pure plan)"; D9)', 
     expect(readFileSync(configPath, 'utf8')).toContain('checks: {}'); // untouched
 
     // Second run: hook already installed, store exists → no-op plan.
-    const again = planInit({ repoDir, hookPath, storeExists: true });
+    const again = planInit({ repoDir, hookPath, storeExists: true, ...hookOpts });
     expect(again.hook.action).toBe('already');
     expect(again.storeInit).toBe(false);
     const result = applyInit(again, {
@@ -135,7 +153,7 @@ describe('init pure plan and apply (spec §14 "preview diff (pure plan)"; D9)', 
     const userHook = '#!/bin/sh\necho user hook\n';
     writeFileSync(hookPath, userHook, { mode: 0o755 });
 
-    const plan = planInit({ repoDir, hookPath, storeExists: true });
+    const plan = planInit({ repoDir, hookPath, storeExists: true, ...hookOpts });
     expect(plan.hook.action).toBe('refuse');
     expect(plan.preview.some((line) => line.startsWith('!'))).toBe(true);
 
