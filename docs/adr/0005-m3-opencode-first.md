@@ -134,6 +134,37 @@ semantics (no pre-tool subscription in M3; edit-tier feedback after edit/write
 tool calls; completion gate feedback-retry with hard `maxBlocks` re-prompt cap,
 continuation flag, and honest notify-only fallback if re-prompt is impossible).
 
+### Phase 0 — probe results (real OpenCode v2.6.6, scripted mock LLM)
+
+Recorded in `fixtures/opencode/raw-local/session.jsonl` (local-only, gitignored;
+sanitized copies committed in Phase A); transcript notes the run used a
+scripted mock model.
+
+- **P1 PASS** — `ctx.tool.hook("execute.before")` throwing `Error` blocks the
+  tool call; model-visible error shape
+  `{"error":{"type":"unknown","message":"..."},"content":[]}`. (Not
+  subscribed in M3 per D2; Guard M4.)
+- **P2 PASS** — `ctx.session.prompt({sessionID, text})` during the idle hook
+  re-prompts the model; D4 feedback-retry stays in force. `experimental.idle`
+  session hook is the working idle signal; recorder caps one re-prompt across
+  both hook and event sources.
+- **P3 PASS** — `tool.execute.after` returning output appended to
+  `result.output` / `content` is visible to the model for `edit` and `write`;
+  edit-tier feedback appends to tool output.
+- **P4 ABSENT** — no `file.edited` or `filesystem.changed` event appeared in
+  the recorded stream; `session.created` also unobserved. D2's observe event
+  and `file.edited` are therefore NOT declared `observed`: capabilities use
+  `assumed`/`documented` honestly and `doctor` says configured-only.
+
+Observed V2 wire shapes: `tool.execute.before` input `{tool, info, codemode,
+sessionID, agent, messageID, id, input:{path|command,...}}`;
+`tool.execute.after` adds `status:"completed"` and
+`result:{output, content:[{type:'text',text}], metadata}`; tools observed
+`read`, `write`, `edit`, `shell`; `experimental.idle` input
+`{sessionID, background:[]}`; events carry `{id, created, type, durable,
+location:{directory}, data}`. Event handler subscription uses
+`ctx.event.subscribe({signal})` async iterator.
+
 ## Consequences
 
 - M3 acceptance: U1, U2 and U3 pass via the fake hook harness; bootstrap tests

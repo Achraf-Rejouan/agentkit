@@ -293,12 +293,21 @@ function makeV1Hooks(rec, input) {
   };
 }
 
-async function handleIdleV2(rec, ctx, event) {
+async function handleIdleV2(rec, ctx, event, source) {
   const sessionID =
+    (event && event.sessionID) ||
     (event && event.data && event.data.sessionID) ||
     (event && event.properties && event.properties.sessionID);
   const n = rec.idleCount++;
-  rec.append({ kind: 'probe', probe: 'P2', runtime: 'v2', phase: 'idle', sessionID, idleCount: n + 1 });
+  rec.append({
+    kind: 'probe',
+    probe: 'P2',
+    runtime: 'v2',
+    source: source || 'event',
+    phase: 'idle',
+    sessionID,
+    idleCount: n + 1,
+  });
   if (n > 0) {
     rec.append({ kind: 'probe', probe: 'P2', runtime: 'v2', phase: 'skip', reason: 'cap-one' });
     return;
@@ -338,7 +347,7 @@ async function setupV2(ctx) {
         for await (const event of context.event.subscribe({ signal: controller.signal })) {
           logEvent(rec, event);
           if (event && event.type === 'session.idle') {
-            await handleIdleV2(rec, context, event);
+            await handleIdleV2(rec, context, event, 'event:session.idle');
           }
         }
       } catch (error) {
@@ -420,6 +429,7 @@ async function setupV2(ctx) {
     try {
       await context.session.hook('experimental.idle', async (event) => {
         rec.append({ kind: 'hook', hook: 'session.experimental.idle', runtime: 'v2', input: snapshot(event) });
+        await handleIdleV2(rec, context, event, 'hook:experimental.idle');
       });
     } catch (error) {
       rec.append({ kind: 'error', runtime: 'v2', where: 'session.hook experimental.idle', error: errorInfo(error) });
