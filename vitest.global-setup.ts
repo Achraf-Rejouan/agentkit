@@ -14,4 +14,11 @@ export default function setup(): void {
   if (result.status !== 0) {
     throw new Error(`Child test build failed with status ${String(result.status)}`);
   }
+  const hookBuild = spawnSync(process.execPath, [path.join(root, 'scripts', 'build-hook.mjs')], {
+    cwd: root,
+    stdio: 'inherit',
+  });
+  if (hookBuild.status !== 0) {
+    throw new Error(`Hook bundle build failed with status ${String(hookBuild.status)}`);
+  }
 }

@@ -189,6 +189,27 @@ location:{directory}, data}`. Event handler subscription uses
 - The in-process-plugin binding remains `render(opts)` (Phase D); parse/respond
   are hook-protocol helpers for the spawned CLI, not a `process-hook` claim.
 
+### Phase B — Bootstrap and static fallback
+
+- Pure classification/fallback lives in `src/hook/fallback-core.ts` (bundle
+  input) and is re-exported conceptually by the bootstrap; the esbuild CJS
+  bundle `dist/hook-bootstrap.cjs` requires only `node:module`, `node:fs`,
+  `node:os`, `node:path` (verified by test) and bundles every adapter's static
+  fallback table. `hook-main.cjs` is loaded lazily via `createRequire` only for
+  recognized classifications; any throw/invalid response falls back by class.
+- Unresolved classification (unknown agent/event, missing/duplicate/unknown
+  flags, invalid values, positional args) denies without loading main and
+  ignores `--class`, with no low-risk exception; known-agent unresolved uses the
+  adapter block exit code, unknown agent universal exit 2 + stderr.
+- Recognized fallback: gate tool event peeks `tool` up to 16 MB; exact match
+  in `lowRiskTools` (`read` for OpenCode) allows degraded, otherwise deny;
+  non-tool gate denies; completion allows UNVERIFIED; observe allows. Decision
+  JSON and `degraded.log` (best effort, sanitized/truncated fields ≤64) carry
+  confidence/class/cause/reason.
+- Shell-wrapper helper (`src/hook/wrapper.ts`) appends `|| exit <block>` for
+  gate commands and `|| exit 0` for completion/observe where an adapter uses
+  shell hooks; OpenCode (`wrapper: 'none'`) handles launch failure in-plugin.
+
 ## Consequences
 
 - M3 acceptance: U1, U2 and U3 pass via the fake hook harness; bootstrap tests
