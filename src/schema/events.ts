@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { jsonValueSchema } from './primitives.js';
 import {
   eventKindSchema,
   hashSchema,
@@ -60,6 +61,8 @@ export const normalizedEventSchema = z.strictObject({
   cwd: z.string(),
   repoId: z.string(),
   payload: payloadRefSchema,
+  /** Adapter-specific unknown fields preserved under a namespaced key (spec §11.2). */
+  ext: z.record(z.string(), jsonValueSchema).optional(),
 });
 
 export type PayloadRef = z.infer<typeof payloadRefSchema>;

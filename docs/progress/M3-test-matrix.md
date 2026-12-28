@@ -25,18 +25,18 @@ Mapped tests are named as `file › test`; phases A–E fill statuses.
 
 | ID | Spec bullet (verbatim core) | Planned test(s) | Status |
 |---|---|---|---|
-| M3-AD-1 | Fixture parse/respond per event and verdict | `test/adapters/opencode.test.ts › parse each recorded fixture per event kind; respond per verdict (allow/ask/deny)` | planned |
-| M3-AD-2 | Unknown fields preserved | `test/adapters/opencode.test.ts › unknown fields preserved under ext` | planned |
-| M3-AD-3 | Malformed never throws | `test/adapters/opencode.test.ts › malformed payloads never throw` | planned |
-| M3-AD-4 | Extra/missing fields in a newer-version payload | `test/adapters/opencode.test.ts › newer-version payload with extra or missing fields parses safely` | planned |
+| M3-AD-1 | Fixture parse/respond per event and verdict | `test/adapters/opencode.test.ts › parse each recorded fixture per event kind; respond per verdict (allow/ask/deny)` | done |
+| M3-AD-2 | Unknown fields preserved | `test/adapters/opencode.test.ts › unknown fields preserved under ext` | done |
+| M3-AD-3 | Malformed never throws | `test/adapters/opencode.test.ts › malformed payloads never throw` | done |
+| M3-AD-4 | Extra/missing fields in a newer-version payload | `test/adapters/opencode.test.ts › newer-version payload with extra or missing fields parses safely` | done |
 | M3-AD-5 | Stdout pollution | `test/hook/bootstrap.test.ts › stdout pollution never changes structured fallback/decision output` + `test/adapters/opencode.test.ts › plugin ignores polluted child stdout beyond JSON protocol` | planned |
 | M3-AD-6 | Hook timeout | `test/hook/bootstrap.test.ts › cold start / deadline handling on hung main or plugin child` | planned |
 | M3-AD-7 | Duplicate global+project hook config | `test/adapters/install.test.ts › duplicate global+project plugin config or user hook content is never clobbered (merge/refuse semantics)` | planned |
 | M3-AD-8 | Install on a config with user hooks and uninstall leaves them intact | `test/adapters/install.test.ts › install with user content and uninstall leaves user content intact` | planned |
 | M3-AD-9 | Fail-open path actually failing open is detected by `doctor` | `test/cli/doctor.test.ts › missing plugin / fail-open launch failure reported configured-only and flagged` | planned |
-| M3-AD-10 | Capabilities with honest `confidence` derived from probes | `test/adapters/opencode.test.ts › capabilities: observed only for recorder-proved events, everything else assumed; pre-tool not installed (Guard M4)` | planned |
+| M3-AD-10 | Capabilities with honest `confidence` derived from probes | `test/adapters/opencode.test.ts › capabilities: observed only for recorder-proved events, everything else assumed; pre-tool not installed (Guard M4)` | done |
 | M3-AD-11 | Shared contract suite runs identical scenarios through a fake hook harness | `test/contract/adapter-contract.test.ts › shared contract suite via fake hook harness` | planned |
-| M3-AD-12 | Fixture sanitize (redact paths/usernames/hostnames/session+call ids, drop contents/outputs, refuse on leak, summary) | `test/cli/fixture-sanitize.test.ts › sanitize replaces identities/ids, drops contents/outputs, refuses on leak, prints summary` | planned |
+| M3-AD-12 | Fixture sanitize (redact paths/usernames/hostnames/session+call ids, drop contents/outputs, refuse on leak, summary) | `test/cli/fixture-sanitize.test.ts › sanitize replaces identities/ids, drops contents/outputs, refuses on leak, prints summary` | done |
 | M3-AD-13 | `init --agent opencode [--scope user\|project] [--apply]` pure plan/diff, backup, idempotent, never overwrites user file | `test/adapters/install.test.ts › init plan is pure diff preview; apply writes markers+backup; idempotent; refuses user-authored file` | planned |
 | M3-AD-14 | Uninstall removes only agentkit content | `test/adapters/install.test.ts › uninstall removes only marker block/plugin, leaves user hooks intact` | planned |
 | M3-AD-15 | Generated plugin self-contained plain JS, absolute node/bootstrap paths, no imports beyond built-ins/OpenCode, no env switches | `test/adapters/install.test.ts › render emits one self-contained plain-JS plugin with absolute paths and no disable switches` | planned |
@@ -54,7 +54,7 @@ Mapped tests are named as `file › test`; phases A–E fill statuses.
 | M3-U3 | U3: final report distinguishes ran/skipped/errored/stale; untrusted check set ⇒ unverified, no checks run | `test/integration/m3-u3.test.ts › final report ran/skipped/errored/stale distinction + untrusted zero checks run` | planned |
 | M3-R-1 | `doctor` reports pre-tool enforcement "not installed (Guard arrives in M4)"; planner/doctor honesty | covered by M3-AD-10 and M3-AD-16 | planned |
 | M3-R-2 | E1 benchmark `agentkit bench hook` (or script): bootstrap cold start + full pipeline p50/p95 recorded `docs/benchmarks.md`, non-gating | `test/cli/bench.test.ts › bench hook smoke prints p50/p95` + `docs/benchmarks.md` | planned |
-| M3-R-3 | Real OpenCode recorder (Phase 0) + sanitized fixtures (Phase A) | `scripts/opencode-recorder/plugin.js`, `docs/M3-recording.md`, `test/cli/fixture-sanitize.test.ts`, committed fixtures | planned |
+| M3-R-3 | Real OpenCode recorder (Phase 0) + sanitized fixtures (Phase A) | `scripts/opencode-recorder/plugin.js`, `docs/M3-recording.md`, `test/cli/fixture-sanitize.test.ts`, committed fixtures | done |
 | M3-R-4 | Edit-tier check tier selection (`tier: edit`), trust gating in hook pipeline; git pre-commit stays hard backstop (M3 bootstrap for `--agent git`) | `test/integration/pre-commit.test.ts` updated for bootstrap + `test/adapters/opencode-plugin.test.ts` | planned |
 
 **MISSING: none** (must remain true at the end of M3 — checked each phase).

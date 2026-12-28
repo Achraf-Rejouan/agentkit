@@ -1,0 +1,19 @@
+{
+  "tool": "shell",
+  "info": {
+    "name": "shell",
+    "options": {
+      "codemode": false
+    },
+    "description": "<description>",
+    "id": "shell"
+  },
+  "codemode": false,
+  "sessionID": "ses_placeholder_1",
+  "agent": "build",
+  "messageID": "msg_placeholder_5",
+  "id": "call_placeholder_4",
+  "input": {
+    "command": "<command>"
+  }
+}

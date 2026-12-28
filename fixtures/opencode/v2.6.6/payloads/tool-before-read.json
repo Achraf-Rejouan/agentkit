@@ -1,0 +1,19 @@
+{
+  "tool": "read",
+  "info": {
+    "name": "read",
+    "options": {
+      "codemode": false
+    },
+    "description": "<description>",
+    "id": "read"
+  },
+  "codemode": false,
+  "sessionID": "ses_placeholder_1",
+  "agent": "build",
+  "messageID": "msg_placeholder_2",
+  "id": "call_placeholder_1",
+  "input": {
+    "path": "README.md"
+  }
+}

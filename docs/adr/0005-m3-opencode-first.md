@@ -165,6 +165,30 @@ sessionID, agent, messageID, id, input:{path|command,...}}`;
 location:{directory}, data}`. Event handler subscription uses
 `ctx.event.subscribe({signal})` async iterator.
 
+### Phase A — contract, fixtures, parse/respond
+
+- Spec-undefined contract types defined in `src/schema/adapters.ts` (Zod
+  serialisable shapes + TS-only function contracts; `NormalizedEvent.ext`
+  preserves adapter-unknown fields; `computePayloadRef` stores only hash/bytes/
+  shape). Closes M0-02.
+- `agentkit fixture sanitize` (`src/pipeline/sanitize.ts`) deterministically
+  replaces repository/home/temp paths, usernames, hostnames and
+  session/message/event/call/shell IDs; drops file contents, commands, tool
+  outputs/patches/descriptions/user prompts; refuses (exit 10, no output
+  written) if a sensitive value or secret pattern survives. Committed
+  fixtures live in `fixtures/opencode/v2.6.6/` (`recording.sanitized.jsonl`,
+  per-event `payloads/*.json`, `cases.json` with expected normalized events
+  and allow/ask/deny responses). Raw recording stays gitignored.
+- OpenCode parse/respond helpers live in `src/adapters/opencode/parse.ts`;
+  parse handles recorded `tool.execute.before/after` payloads and the
+  `experimental.idle` hook, maps paths to repo-relative/placeholder form,
+  extracts redacted command + digest, never throws (hostile input returns
+  malformed/unsupported), and tolerates newer extra/missing fields
+  (`ext.opencode`). Respond maps deny → exit 2 + JSON verdict stdout, other
+  verdicts → exit 0.
+- The in-process-plugin binding remains `render(opts)` (Phase D); parse/respond
+  are hook-protocol helpers for the spawned CLI, not a `process-hook` claim.
+
 ## Consequences
 
 - M3 acceptance: U1, U2 and U3 pass via the fake hook harness; bootstrap tests

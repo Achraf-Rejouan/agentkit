@@ -1,0 +1,26 @@
+{
+  "tool": "write",
+  "info": {
+    "name": "write",
+    "options": {
+      "codemode": false,
+      "permission": "edit"
+    },
+    "description": "<description>",
+    "id": "write"
+  },
+  "codemode": false,
+  "sessionID": "ses_placeholder_1",
+  "agent": "build",
+  "messageID": "msg_placeholder_3",
+  "id": "call_placeholder_2",
+  "input": {
+    "path": "notes.md",
+    "content": "<dropped:content>"
+  },
+  "status": "completed",
+  "result": {
+    "output": "<dropped:output>",
+    "content": "<dropped:content>"
+  }
+}

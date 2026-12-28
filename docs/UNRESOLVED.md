@@ -14,8 +14,8 @@ follow-ups are non-blocking unless stated.
 
 - **Sources:** `MASTER_IMPLEMENTATION_PROMPT.md` §4 M0 item 6; `PROJECT_SPEC.md` §7.4, §8, §11.2–§11.3.
 - **Classification:** Approved scope decision (deferred).
-- **Status:** Deferred to M3; non-blocking for M0.
-- **Decision:** Types the spec never defines (`ParseCtx`, `AdapterEnv`, `Opts`, `ChangePlan`, `ApplyResult`, `ProbeResult`, `PluginOpts`, `GeneratedFile`, `Intent`) and the function-bearing `Adapter`/`RuntimeBinding`/`plan` contracts that depend on them are out of M0 scope. §7 types referenced by §8 (`TreeIdentity`, `SnapshotMeta`, `TreeSnapshot`, `Consistency`) are included.
+- **Status:** **Closed in M3 Phase A** (`src/schema/adapters.ts`, exported through `src/schema/index.ts`; addition of `ext` on `NormalizedEvent` and `computePayloadRef` in `src/schema/payload.ts`). Serializable shapes are Zod schemas (`GeneratedFile`, `Intent`, `PluginOpts`, `ChangePlan`, `ApplyResult`, `ProbeResult`, `Opts`); function-bearing contracts (`Adapter`, `RuntimeBinding`, `ParseCtx`, `AdapterEnv`) are TS-only. `resolveClass`/`fallbackDecision` remain pure functions in `src/hook` per §11.4. No schema-import violations (`depcheck` green).
+- **Decision:** Types the spec never defines (`ParseCtx`, `AdapterEnv`, `Opts`, `ChangePlan`, `ApplyResult`, `ProbeResult`, `PluginOpts`, `GeneratedFile`, `Intent`) and the function-bearing `Adapter`/`RuntimeBinding`/`plan` contracts that depend on them are defined minimally now in `src/schema`, not widened beyond M3 needs; §7 types referenced by §8 (`TreeIdentity`, `SnapshotMeta`, `TreeSnapshot`, `Consistency`) were already included.
 
 ## M0-03 — `allowPartialTree` in `Requirement` vs config YAML
 
@@ -166,3 +166,10 @@ follow-ups are non-blocking unless stated.
 - **Classification:** Scope note (implemented as specified; consumer arrives with M3).
 - **Status:** Open, non-blocking for M2.
 - **Decision:** `deriveLoopState`/`unsatisfiedSetOf` (`src/modules/verify/loop.ts`) count prior `gate.result` records per (session, subject oid, unsatisfied set) with `maxBlocks` (default 2) and `continuation` handling, pinned by `test/verify/loop.test.ts` (VG-2l, incl. identical-failure reuse and flaky re-run-once). The standalone `agentkit verify` CLI prints the gate and exits 0/10/20 but does not itself block commits on block-count: loop control exists to gate an *agent's* Stop/continue loop, whose consumer is the M3 pipeline (`event.continuation`). The pre-commit hook is a one-shot gate (§14 exit codes), not a loop. Unblocks: M3 pipeline wiring; no M2 test is skipped — every §15.2 "Validity and gate" row is green.
+
+## M3-01 — Recorder evidence gaps (honest confidence)
+
+- **Sources:** `PROJECT_SPEC.md` §11.2, §11.5, §12.6; ADR-0005 D2; Phase 0 probe results P1–P4 (`docs/progress/M3.md`).
+- **Classification:** Observed limitation / honest confidence.
+- **Status:** Open (documented; no test skip). P4 probe found **no** `file.edited` or `filesystem.changed` event in the real OpenCode v2.6.6 stream, and `session.created` was not observed either; `session.experimental.idle` (hook) was the working completion-trigger signal, with `session.idle` present in the event schema/subscribe list. P1 (`execute.before` throwing blocks), P2 (idle re-prompt), P3 (`tool.execute.after` output feedback) all passed and are `observed`.
+- **Decision:** OpenCode capabilities mark `tool.post` (`tool.execute.after`) and `turn.end` (`experimental.idle`) `observed` **only** for version `2.6.6`; `session.start` (`session.created`) is `assumed`; `file.edited` is omitted; every other version is `assumed` with versionRange `*`. Pre-tool enforcement is not subscribed in M3 and `doctor` says "not installed (Guard arrives in M4)". The generated plugin still subscribes `session.idle` as a completion event backstop and `session.created` observe as assumed; `doctor` reports configured-only/unknown truth until the M4 live canary.

@@ -1,0 +1,494 @@
+{
+  "tool-before-read": {
+    "raw": {
+      "tool": "read",
+      "info": {
+        "name": "read",
+        "options": {
+          "codemode": false
+        },
+        "description": "<description>",
+        "id": "read"
+      },
+      "codemode": false,
+      "sessionID": "ses_placeholder_1",
+      "agent": "build",
+      "messageID": "msg_placeholder_2",
+      "id": "call_placeholder_1",
+      "input": {
+        "path": "README.md"
+      }
+    },
+    "expected": {
+      "ok": true,
+      "event": {
+        "v": 1,
+        "id": "call_placeholder_1",
+        "ts": "2026-12-28T16:00:00.000Z",
+        "agent": {
+          "id": "opencode",
+          "version": "2.6.6"
+        },
+        "session": "ses_placeholder_1",
+        "kind": "tool.pre",
+        "origin": "hook",
+        "tool": {
+          "name": "read",
+          "class": "read"
+        },
+        "cwd": ".",
+        "repoId": "repo-fixture",
+        "payload": {
+          "sha256": "sha256:40aea83dc2ba994fe7bad204dcfc90b678693d6aee32ac83130ed46f4b3ca413",
+          "bytes": 261,
+          "shape": "sha256:8e9ab2813a5c114a62c10c69a0aa155b7883f2f04d0f1ba2f53c21ee8f27e9ce"
+        },
+        "paths": [
+          "README.md"
+        ]
+      }
+    },
+    "responses": {
+      "allow": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"allow\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "ask": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"ask\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "deny": {
+        "exitCode": 2,
+        "stdout": "{\"verdict\":\"deny\",\"guard\":\"evaluated\",\"flags\":[]}\n",
+        "stderr": "agentkit: deny\n"
+      }
+    }
+  },
+  "tool-after-read": {
+    "raw": {
+      "tool": "read",
+      "info": {
+        "name": "read",
+        "options": {
+          "codemode": false
+        },
+        "description": "<description>",
+        "id": "read"
+      },
+      "codemode": false,
+      "sessionID": "ses_placeholder_1",
+      "agent": "build",
+      "messageID": "msg_placeholder_2",
+      "id": "call_placeholder_1",
+      "input": {
+        "path": "README.md"
+      },
+      "status": "completed",
+      "result": {
+        "output": "<dropped:output>",
+        "content": "<dropped:content>",
+        "metadata": {
+          "truncated": false
+        }
+      }
+    },
+    "expected": {
+      "ok": true,
+      "event": {
+        "v": 1,
+        "id": "call_placeholder_1",
+        "ts": "2026-12-28T16:00:00.000Z",
+        "agent": {
+          "id": "opencode",
+          "version": "2.6.6"
+        },
+        "session": "ses_placeholder_1",
+        "kind": "tool.post",
+        "origin": "hook",
+        "tool": {
+          "name": "read",
+          "class": "read"
+        },
+        "cwd": ".",
+        "repoId": "repo-fixture",
+        "payload": {
+          "sha256": "sha256:d695c8aa33f4f2952ff38ce2d959767e362d4a6e350b26f999f523b98ba26d9f",
+          "bytes": 382,
+          "shape": "sha256:270636722d6b19acfec9850a5ebf88090ddfa0ec4994f6921b054d0433c5e160"
+        },
+        "paths": [
+          "README.md"
+        ],
+        "result": {
+          "ok": true
+        }
+      }
+    },
+    "responses": {
+      "allow": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"allow\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "ask": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"ask\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "deny": {
+        "exitCode": 2,
+        "stdout": "{\"verdict\":\"deny\",\"guard\":\"evaluated\",\"flags\":[]}\n",
+        "stderr": "agentkit: deny\n"
+      }
+    }
+  },
+  "tool-after-write": {
+    "raw": {
+      "tool": "write",
+      "info": {
+        "name": "write",
+        "options": {
+          "codemode": false,
+          "permission": "edit"
+        },
+        "description": "<description>",
+        "id": "write"
+      },
+      "codemode": false,
+      "sessionID": "ses_placeholder_1",
+      "agent": "build",
+      "messageID": "msg_placeholder_3",
+      "id": "call_placeholder_2",
+      "input": {
+        "path": "notes.md",
+        "content": "<dropped:content>"
+      },
+      "status": "completed",
+      "result": {
+        "output": "<dropped:output>",
+        "content": "<dropped:content>"
+      }
+    },
+    "expected": {
+      "ok": true,
+      "event": {
+        "v": 1,
+        "id": "call_placeholder_2",
+        "ts": "2026-12-28T16:00:00.000Z",
+        "agent": {
+          "id": "opencode",
+          "version": "2.6.6"
+        },
+        "session": "ses_placeholder_1",
+        "kind": "tool.post",
+        "origin": "hook",
+        "tool": {
+          "name": "write",
+          "class": "write"
+        },
+        "cwd": ".",
+        "repoId": "repo-fixture",
+        "payload": {
+          "sha256": "sha256:ab45d4e6a3c8231bc2828a39105d6f607c7972f6bab58f7bc0eac8cdab2ea00c",
+          "bytes": 403,
+          "shape": "sha256:aca0e5decf533337d6c11b092f5fc018cf059d2e71898c7ff2dad9cffe983b7b"
+        },
+        "paths": [
+          "notes.md"
+        ],
+        "result": {
+          "ok": true
+        }
+      }
+    },
+    "responses": {
+      "allow": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"allow\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "ask": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"ask\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "deny": {
+        "exitCode": 2,
+        "stdout": "{\"verdict\":\"deny\",\"guard\":\"evaluated\",\"flags\":[]}\n",
+        "stderr": "agentkit: deny\n"
+      }
+    }
+  },
+  "tool-after-edit": {
+    "raw": {
+      "tool": "edit",
+      "info": {
+        "name": "edit",
+        "options": {
+          "codemode": false,
+          "permission": "edit"
+        },
+        "description": "<description>",
+        "id": "edit"
+      },
+      "codemode": false,
+      "sessionID": "ses_placeholder_1",
+      "agent": "build",
+      "messageID": "msg_placeholder_4",
+      "id": "call_placeholder_3",
+      "input": {
+        "path": "notes.md",
+        "oldString": "<dropped:oldString>",
+        "newString": "<dropped:newString>"
+      },
+      "status": "completed",
+      "result": {
+        "output": "<dropped:output>",
+        "content": "<dropped:content>",
+        "metadata": {
+          "files": [
+            {
+              "file": "notes.md",
+              "patch": "<dropped:patch>",
+              "status": "modified",
+              "additions": 1,
+              "deletions": 1
+            }
+          ]
+        }
+      }
+    },
+    "expected": {
+      "ok": true,
+      "event": {
+        "v": 1,
+        "id": "call_placeholder_3",
+        "ts": "2026-12-28T16:00:00.000Z",
+        "agent": {
+          "id": "opencode",
+          "version": "2.6.6"
+        },
+        "session": "ses_placeholder_1",
+        "kind": "tool.post",
+        "origin": "hook",
+        "tool": {
+          "name": "edit",
+          "class": "edit"
+        },
+        "cwd": ".",
+        "repoId": "repo-fixture",
+        "payload": {
+          "sha256": "sha256:b6d9914a5b465cf6ccca20db466735615e5939e2e98381bc2f7867cea2633c40",
+          "bytes": 555,
+          "shape": "sha256:c1a578ec3537750e97a2421f8558f5e1f41053311cd28392c2678a7e28674a8e"
+        },
+        "paths": [
+          "notes.md"
+        ],
+        "result": {
+          "ok": true
+        }
+      }
+    },
+    "responses": {
+      "allow": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"allow\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "ask": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"ask\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "deny": {
+        "exitCode": 2,
+        "stdout": "{\"verdict\":\"deny\",\"guard\":\"evaluated\",\"flags\":[]}\n",
+        "stderr": "agentkit: deny\n"
+      }
+    }
+  },
+  "tool-before-shell": {
+    "raw": {
+      "tool": "shell",
+      "info": {
+        "name": "shell",
+        "options": {
+          "codemode": false
+        },
+        "description": "<description>",
+        "id": "shell"
+      },
+      "codemode": false,
+      "sessionID": "ses_placeholder_1",
+      "agent": "build",
+      "messageID": "msg_placeholder_5",
+      "id": "call_placeholder_4",
+      "input": {
+        "command": "<command>"
+      }
+    },
+    "expected": {
+      "ok": true,
+      "event": {
+        "v": 1,
+        "id": "call_placeholder_4",
+        "ts": "2026-12-28T16:00:00.000Z",
+        "agent": {
+          "id": "opencode",
+          "version": "2.6.6"
+        },
+        "session": "ses_placeholder_1",
+        "kind": "tool.pre",
+        "origin": "hook",
+        "tool": {
+          "name": "shell",
+          "class": "shell"
+        },
+        "cwd": ".",
+        "repoId": "repo-fixture",
+        "payload": {
+          "sha256": "sha256:004ab4d60c141fa62acfc6a27e0e2f8ac83031e02d16bbb70c2f220b3815a13e",
+          "bytes": 267,
+          "shape": "sha256:e9fdeb99688b54d91fa5ebdeb16054fc84c8069a5d6ee1f9a5a332431301d2c3"
+        },
+        "command": {
+          "redacted": "<command>",
+          "digest": "sha256:4c20023ef7ebaf1e7b1702212fef2273b1156d7742543e05b683113e60df9319"
+        }
+      }
+    },
+    "responses": {
+      "allow": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"allow\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "ask": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"ask\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "deny": {
+        "exitCode": 2,
+        "stdout": "{\"verdict\":\"deny\",\"guard\":\"evaluated\",\"flags\":[]}\n",
+        "stderr": "agentkit: deny\n"
+      }
+    }
+  },
+  "tool-after-shell": {
+    "raw": {
+      "tool": "shell",
+      "info": {
+        "name": "shell",
+        "options": {
+          "codemode": false
+        },
+        "description": "<description>",
+        "id": "shell"
+      },
+      "codemode": false,
+      "sessionID": "ses_placeholder_1",
+      "agent": "build",
+      "messageID": "msg_placeholder_5",
+      "id": "call_placeholder_4",
+      "input": {
+        "command": "<command>"
+      },
+      "status": "completed",
+      "result": {
+        "output": "<dropped:output>",
+        "content": "<dropped:content>",
+        "metadata": {
+          "status": "completed",
+          "truncated": false,
+          "exit": 0
+        }
+      }
+    },
+    "expected": {
+      "ok": true,
+      "event": {
+        "v": 1,
+        "id": "call_placeholder_4",
+        "ts": "2026-12-28T16:00:00.000Z",
+        "agent": {
+          "id": "opencode",
+          "version": "2.6.6"
+        },
+        "session": "ses_placeholder_1",
+        "kind": "tool.post",
+        "origin": "hook",
+        "tool": {
+          "name": "shell",
+          "class": "shell"
+        },
+        "cwd": ".",
+        "repoId": "repo-fixture",
+        "payload": {
+          "sha256": "sha256:d0e526647f929c25f335969440672d9ae60c5cdbce27e78a3884f03585db99aa",
+          "bytes": 418,
+          "shape": "sha256:8f2091cef07d13be22cff3315ef63d170da61b6fb7722a50225e285d31e53e15"
+        },
+        "command": {
+          "redacted": "<command>",
+          "digest": "sha256:4c20023ef7ebaf1e7b1702212fef2273b1156d7742543e05b683113e60df9319"
+        },
+        "result": {
+          "exitCode": 0,
+          "ok": true
+        }
+      }
+    },
+    "responses": {
+      "allow": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"allow\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "ask": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"ask\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "deny": {
+        "exitCode": 2,
+        "stdout": "{\"verdict\":\"deny\",\"guard\":\"evaluated\",\"flags\":[]}\n",
+        "stderr": "agentkit: deny\n"
+      }
+    }
+  },
+  "idle": {
+    "raw": {
+      "sessionID": "ses_placeholder_1",
+      "background": []
+    },
+    "expected": {
+      "ok": true,
+      "event": {
+        "v": 1,
+        "id": "ses_placeholder_1:experimental.idle",
+        "ts": "2026-12-28T16:00:00.000Z",
+        "agent": {
+          "id": "opencode",
+          "version": "2.6.6"
+        },
+        "session": "ses_placeholder_1",
+        "kind": "turn.end",
+        "origin": "hook",
+        "cwd": ".",
+        "repoId": "repo-fixture",
+        "payload": {
+          "sha256": "sha256:7308e03ac0d407b305511c2c500ce8390048774c1c04aee78b6bb48d7cbf8cd1",
+          "bytes": 49,
+          "shape": "sha256:8010ca02f1d0558663def1bde9b0e79cbf77fdd51028e149522ec9f90d3d8a5d"
+        }
+      }
+    },
+    "responses": {
+      "allow": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"allow\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "ask": {
+        "exitCode": 0,
+        "stdout": "{\"verdict\":\"ask\",\"guard\":\"evaluated\",\"flags\":[]}\n"
+      },
+      "deny": {
+        "exitCode": 2,
+        "stdout": "{\"verdict\":\"deny\",\"guard\":\"evaluated\",\"flags\":[]}\n",
+        "stderr": "agentkit: deny\n"
+      }
+    }
+  }
+}

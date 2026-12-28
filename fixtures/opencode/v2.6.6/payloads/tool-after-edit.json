@@ -1,0 +1,38 @@
+{
+  "tool": "edit",
+  "info": {
+    "name": "edit",
+    "options": {
+      "codemode": false,
+      "permission": "edit"
+    },
+    "description": "<description>",
+    "id": "edit"
+  },
+  "codemode": false,
+  "sessionID": "ses_placeholder_1",
+  "agent": "build",
+  "messageID": "msg_placeholder_4",
+  "id": "call_placeholder_3",
+  "input": {
+    "path": "notes.md",
+    "oldString": "<dropped:oldString>",
+    "newString": "<dropped:newString>"
+  },
+  "status": "completed",
+  "result": {
+    "output": "<dropped:output>",
+    "content": "<dropped:content>",
+    "metadata": {
+      "files": [
+        {
+          "file": "notes.md",
+          "patch": "<dropped:patch>",
+          "status": "modified",
+          "additions": 1,
+          "deletions": 1
+        }
+      ]
+    }
+  }
+}

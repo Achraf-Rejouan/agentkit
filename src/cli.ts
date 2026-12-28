@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { Command } from 'commander';
@@ -50,6 +50,11 @@ import {
   decideTrust,
   readTrustRecords,
 } from './modules/verify/trust.js';
+import {
+  SanitizeLeakError,
+  findRecorderRoot,
+  sanitizeRecorderJsonl,
+} from './pipeline/sanitize.js';
 
 const EXIT_OK = 0;
 const EXIT_UNSATISFIED = 10;
@@ -526,6 +531,33 @@ function uninstallCommand(): number {
   return EXIT_OK;
 }
 
+/** `agentkit fixture sanitize <input> [--output <file>]` (spec §13.5, §14). */
+function fixtureSanitizeCommand(inputPath: string, outputPath?: string): number {
+  const input = readFileSync(inputPath, 'utf8');
+  try {
+    const result = sanitizeRecorderJsonl(input, {
+      root: findRecorderRoot(input),
+    });
+    if (outputPath !== undefined) {
+      const target = path.resolve(outputPath);
+      mkdirSync(path.dirname(target), { recursive: true });
+      writeFileSync(target, result.text);
+    } else {
+      process.stdout.write(result.text);
+    }
+    process.stdout.write(
+      `sanitize: records=${result.summary.records} redacted=${result.summary.redacted} dropped=${result.summary.dropped} idsReplaced=${result.summary.idsReplaced} output=${outputPath ?? 'stdout'}\n`,
+    );
+    return EXIT_OK;
+  } catch (error) {
+    if (error instanceof SanitizeLeakError) {
+      process.stderr.write(`agentkit: ${error.message}\n`);
+      return EXIT_UNSATISFIED;
+    }
+    throw error;
+  }
+}
+
 const program = new Command();
 program
   .name('agentkit')
@@ -620,6 +652,16 @@ trust
   .description('revoke approval of the current check-set digest')
   .action(async () => {
     process.exitCode = await trustCommand('revoke');
+  });
+
+const fixture = program.command('fixture').description('recording fixtures (spec §13.5)');
+
+fixture
+  .command('sanitize <input>')
+  .description('sanitize a recorder JSONL into shapes and placeholders')
+  .option('--output <file>', 'write sanitized JSONL to a file (default stdout)')
+  .action((input: string, options: { output?: string }) => {
+    process.exitCode = fixtureSanitizeCommand(input, options.output);
   });
 
 program
