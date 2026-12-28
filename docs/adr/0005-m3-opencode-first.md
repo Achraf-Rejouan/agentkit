@@ -210,6 +210,30 @@ location:{directory}, data}`. Event handler subscription uses
   gate commands and `|| exit 0` for completion/observe where an adapter uses
   shell hooks; OpenCode (`wrapper: 'none'`) handles launch failure in-plugin.
 
+### Phase C — pipeline and hook main
+
+- Pipeline lives in `src/pipeline/` (pure `riskHint`, `plan`, `failureOutcome`,
+  report provenance/labels, `truth`, merge, composition) with an empty Guard
+  slot in production M3; a stub Guard is injectable for tests and only a valid
+  contribution is labelled `evaluated`. Guard crashes/timeouts/garbage follow
+  §12.3 (high deny `guard-unavailable`, normal/low degraded allow, strict
+  normal deny); invalid output is never partially salvaged.
+- `verify-module.ts` bridges the M2 engine into the hook path: edit-tier
+  feedback on `tool.post` (warn + short report), stop-tier completion gate
+  with log-derived loop control (block ≤2, cap/continuation labels
+  UNVERIFIED/UNRESOLVED), commit-tier hard backstop, trust gating (untrusted
+  runs zero repo checks).
+- `src/hook/main.ts` parses via the OpenCode helper / git commit payload,
+  routes parse failures to high-risk gate denial (non-gate labelled
+  UNVERIFIED), appends `event` + `decision` records before responding, and
+  maps decisions to OpenCode JSON (exit 2 deny, report in JSON for the in-
+  process plugin) or git exit 1/0 output. `agentkit hook` runs the bootstrap
+  in-process without changing strict flag handling.
+- Pickup notes for Phase D: the generated plugin parses single-line JSON from
+  the hook child (stdout pollution ignored), uses `report` for edit feedback
+  and idle re-prompt, and must keep completion `maxBlocks` in sync with the
+  log-derived loop cap (2).
+
 ## Consequences
 
 - M3 acceptance: U1, U2 and U3 pass via the fake hook harness; bootstrap tests

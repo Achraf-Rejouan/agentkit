@@ -142,7 +142,7 @@ function emitFallback(
   return code;
 }
 
-function readStdinLimited(stream: NodeJS.ReadableStream): Promise<{
+export function readStdinLimited(stream: NodeJS.ReadableStream): Promise<{
   buffer: Buffer;
   tooLarge: boolean;
 }> {
@@ -331,6 +331,10 @@ async function cliMain(): Promise<void> {
   }
 }
 
-if (require.main === module) {
+if (
+  typeof require !== 'undefined' &&
+  typeof module !== 'undefined' &&
+  require.main === module
+) {
   void cliMain();
 }

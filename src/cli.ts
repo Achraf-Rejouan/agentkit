@@ -531,6 +531,29 @@ function uninstallCommand(): number {
   return EXIT_OK;
 }
 
+/** `agentkit hook ...` (spec §4.5, §11.4, §14): run the bootstrap in-process. */
+async function hookCliCommand(argv: string[]): Promise<number> {
+  const [{ runBootstrap, readStdinLimited }, { runHookMain }] = await Promise.all([
+    import('./hook/bootstrap.js'),
+    import('./hook/main.js'),
+  ]);
+  const { buffer, tooLarge } = await readStdinLimited(process.stdin);
+  const io = {
+    stdout: (text: string) => {
+      process.stdout.write(text);
+    },
+    stderr: (text: string) => {
+      process.stderr.write(text);
+    },
+    writeDegradedLog: () => undefined,
+    requireMain: () => ({ runHookMain }),
+    mainPath: 'in-process',
+    env: process.env,
+    platform: process.platform,
+  };
+  return runBootstrap(argv, buffer, io, { stdinTooLarge: tooLarge });
+}
+
 /** `agentkit fixture sanitize <input> [--output <file>]` (spec §13.5, §14). */
 function fixtureSanitizeCommand(inputPath: string, outputPath?: string): number {
   const input = readFileSync(inputPath, 'utf8');
@@ -665,36 +688,57 @@ fixture
   });
 
 program
+  .command('hook')
+  .description('internal hook entry (bootstrap)')
+  .allowUnknownOption(true)
+  .allowExcessArguments(true)
+  .action(() => {
+    // Handled before commander parsing so strict bootstrap flag handling sees
+    // the raw argv unchanged.
+  });
+
+program
   .command('uninstall')
   .description('remove the agentkit pre-commit hook idempotently')
   .action(() => {
     process.exitCode = uninstallCommand();
   });
 
-try {
-  await program.parseAsync(process.argv);
-} catch (error) {
-  if (error instanceof CliError) {
-    process.stderr.write(`agentkit: ${error.message}\n`);
-    process.exitCode = error.exitCode;
-  } else if (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    typeof (error as { code: unknown }).code === 'string' &&
-    (error as { code: string }).code.startsWith('commander.')
-  ) {
-    const code = (error as { code: string }).code;
-    if (code === 'commander.helpDisplayed' || code === 'commander.version') {
-      process.exitCode = EXIT_OK;
-    } else {
-      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
-      process.exitCode = EXIT_INTERNAL;
-    }
-  } else {
+if (process.argv[2] === 'hook') {
+  try {
+    process.exitCode = await hookCliCommand(process.argv.slice(3));
+  } catch (error) {
     process.stderr.write(
-      `agentkit: ${error instanceof Error ? error.stack ?? error.message : String(error)}\n`,
+      `agentkit: ${error instanceof Error ? error.message : String(error)}\n`,
     );
     process.exitCode = EXIT_INTERNAL;
+  }
+} else {
+  try {
+    await program.parseAsync(process.argv);
+  } catch (error) {
+    if (error instanceof CliError) {
+      process.stderr.write(`agentkit: ${error.message}\n`);
+      process.exitCode = error.exitCode;
+    } else if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      typeof (error as { code: unknown }).code === 'string' &&
+      (error as { code: string }).code.startsWith('commander.')
+    ) {
+      const code = (error as { code: string }).code;
+      if (code === 'commander.helpDisplayed' || code === 'commander.version') {
+        process.exitCode = EXIT_OK;
+      } else {
+        process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+        process.exitCode = EXIT_INTERNAL;
+      }
+    } else {
+      process.stderr.write(
+        `agentkit: ${error instanceof Error ? error.stack ?? error.message : String(error)}\n`,
+      );
+      process.exitCode = EXIT_INTERNAL;
+    }
   }
 }

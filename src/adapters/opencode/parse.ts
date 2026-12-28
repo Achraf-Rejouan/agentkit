@@ -162,7 +162,7 @@ function parseToolHook(raw: Obj, ctx: ParseCtx): ParseResult {
     repoId: ctx.repoId,
     payload: computePayloadRef(raw),
   };
-  if (raw.continuation === true) event.continuation = true;
+  if (typeof raw.continuation === 'boolean') event.continuation = raw.continuation;
   const paths = extractPaths(input, ctx.repoDir);
   if (paths !== undefined) event.paths = paths;
   if (input !== undefined && typeof input.command === 'string') {
@@ -245,7 +245,7 @@ function parseIdleHook(raw: Obj, ctx: ParseCtx): ParseResult {
     repoId: ctx.repoId,
     payload: computePayloadRef(raw),
   };
-  if (raw.continuation === true) event.continuation = true;
+  if (typeof raw.continuation === 'boolean') event.continuation = raw.continuation;
   const ext = preservedExt(raw, KNOWN_HOOK_FIELDS, 'opencode');
   if (ext !== undefined) event.ext = ext;
   return { ok: true, event };
@@ -277,12 +277,19 @@ export function parseOpenCode(raw: unknown, ctx: ParseCtx): ParseResult {
  * deny → exit 2, everything else → exit 0; stdout always carries the
  * verdict as JSON so stdout pollution cannot change the protocol.
  */
-export function respondOpenCode(decision: Decision, _ctx?: ParseCtx): HookResponse {
+export function respondOpenCode(
+  decision: Decision,
+  _ctx?: ParseCtx,
+  options: { report?: string } = {},
+): HookResponse {
   void _ctx;
   const payload = {
     verdict: decision.verdict,
     guard: decision.guard,
     flags: decision.flags,
+    ...(options.report !== undefined && options.report.length > 0
+      ? { report: options.report }
+      : {}),
   };
   const exitCode = decision.verdict === 'deny' ? 2 : 0;
   return {
