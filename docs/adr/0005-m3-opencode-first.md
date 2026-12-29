@@ -234,6 +234,62 @@ location:{directory}, data}`. Event handler subscription uses
   and idle re-prompt, and must keep completion `maxBlocks` in sync with the
   log-derived loop cap (2).
 
+### Phase D — OpenCode adapter install/uninstall/plugin/doctor
+
+- **Discovery probe (temp HOME/XDG only, no real config/repo):** OpenCode
+  v2.6.6 V2 plugin discovery reads both `plugin/` and `plugins/` under the
+  user config root `<XDG_CONFIG_HOME>/opencode` (fallback
+  `<HOME>/.config/opencode`) and project root `<repo>/.opencode`. Chosen
+  managed target: `<root>/plugins/agentkit.js`; user scope default, project
+  scope opt-in; both scopes are independent and neither clobbers the other
+  or sibling files.
+- **Generated plugin (`src/adapters/opencode/plugin.ts`, D3–D5):** one
+  self-contained plain-JS ESM default export `{ id: 'agentkit', setup(ctx) }`
+  wrapped in `// agentkit plugin begin (managed by agentkit; do not edit)` /
+  `// agentkit plugin end` markers. Absolute `NODE_PATH` and `BOOTSTRAP_PATH`
+  are baked in; only `node:child_process` is imported; no env-var disable
+  switch. Spawns without a shell using `--agent opencode --event <native>`;
+  ignores polluted stdout and selects the last JSON line with a string
+  `verdict`; launch failure/timeout is fail-open for edit/observe/completion.
+  Subscribes `tool.execute.after` (edit/write only; non-allow report appended
+  to `result.output`/`result.content`), `experimental.idle` and `session.idle`
+  backstop (`ctx.session.prompt` re-prompts at most `MAX_BLOCKS` default 2,
+  sets `continuation:true` on events after a re-prompt, resets on non-deny),
+  and `session.created` observe; never subscribes `execute.before`.
+- **Install/uninstall (`src/adapters/opencode/index.ts`, D9):** pure
+  `plan` diff preview (`+ create`, `~ update`, `= already`, `! refuse`),
+  `apply` writes managed block (mode 0644), preserves user content outside
+  markers, writes `${target}.bak` on update, is idempotent, and refuses any
+  existing target without markers (including empty files) without writing or
+  backing up. Uninstall removes only the marker block or managed file; user
+  files/sibling plugins remain. `probe` runs `opencode --version` (no shell);
+  binding is `in-process-plugin`; exported `pluginContentDigest` is sha256.
+- **Doctor (`src/modules/doctor.ts`, M3-AD-16):** emits the honest line
+  `pre-tool enforcement: not installed (Guard arrives in M4)`, enforcement
+  plan (`edit-feedback=feedback`, `completion-gate=feedback-retry`), launch
+  failure semantics, all four exact provenance labels, per-scope install
+  line with path/present/markers/digest/matches, probe version, truth-table
+  rows (`configured-only` when installed, `unknown` otherwise, block exit
+  codes, never `verified` without live canary), store permissions, ledger/
+  log verification, active locks and leftovers, store failure flags,
+  filesystem probe, `degraded.log` counts, raw capture location, node/
+  bootstrap path validity, and flags. `--live` and `--print-anchor` are
+  accepted but reported as not run/printed in M3.
+- **Event normalization:** `parse.ts` preserves optional `continuation`
+  boolean on hook/event-stream events as a known field.
+
+### Phase E — Benchmark E1 and wrap-up
+
+- `src/bench/hook.ts` + `agentkit bench hook [--runs N]` (D10, Linux-only,
+  non-gating) measures bootstrap fallback cold start and full pipeline p50/
+  p95/mean in an isolated temp repo/state. Recorded in `docs/benchmarks.md`
+  (`n=10`, Node v26.15.1, Linux 7.3.9): fallback p50 35.85 ms / p95 37.61 ms;
+  full pipeline p50 139.35 ms / p95 142.08 ms. `test/cli/bench.test.ts` smoke
+  checks output shape. No new dependency; only `esbuild@0.28.2` exact.
+- **Deviation/limitation:** no live canary or `file.edited` subscription; M3
+  completion gate is soft feedback-retry while git pre-commit remains the
+  hard backstop. No functional deviation from D1–D10.
+
 ## Consequences
 
 - M3 acceptance: U1, U2 and U3 pass via the fake hook harness; bootstrap tests

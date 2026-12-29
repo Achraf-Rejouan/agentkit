@@ -173,3 +173,18 @@ follow-ups are non-blocking unless stated.
 - **Classification:** Observed limitation / honest confidence.
 - **Status:** Open (documented; no test skip). P4 probe found **no** `file.edited` or `filesystem.changed` event in the real OpenCode v2.6.6 stream, and `session.created` was not observed either; `session.experimental.idle` (hook) was the working completion-trigger signal, with `session.idle` present in the event schema/subscribe list. P1 (`execute.before` throwing blocks), P2 (idle re-prompt), P3 (`tool.execute.after` output feedback) all passed and are `observed`.
 - **Decision:** OpenCode capabilities mark `tool.post` (`tool.execute.after`) and `turn.end` (`experimental.idle`) `observed` **only** for version `2.6.6`; `session.start` (`session.created`) is `assumed`; `file.edited` is omitted; every other version is `assumed` with versionRange `*`. Pre-tool enforcement is not subscribed in M3 and `doctor` says "not installed (Guard arrives in M4)". The generated plugin still subscribes `session.idle` as a completion event backstop and `session.created` observe as assumed; `doctor` reports configured-only/unknown truth until the M4 live canary.
+
+
+## M3-02 — `doctor --live` / `--print-anchor` reserved until M4
+
+- **Sources:** PROJECT_SPEC §10.3, §17 M4; ADR-0005 D9; `docs/progress/M3.md` Phase D/E.
+- **Classification:** Deferred scope (live canary is M4).
+- **Status:** Open, non-blocking for M3. `agentkit doctor` accepts `--live` and `--print-anchor` but reports `live canary: not run in M3` and `anchor: not printed in M3`; truth rows are `configured-only` (plugin installed) or `unknown` (not installed) and never claim `verified` without a live canary. The generated plugin does not subscribe `tool.execute.before`; doctor states `pre-tool enforcement: not installed (Guard arrives in M4)`.
+- **Decision:** Implement the live canary and anchor printing in M4 alongside Guard; no M3 test is skipped — M3-FFP-6/M3-AD-9/M3-AD-16 assert the honest configured-only/unknown states and `test/cli/doctor.test.ts` asserts the reserved-flag prose.
+
+## M3-03 — Real OpenCode manual acceptance and plugin discovery observation
+
+- **Sources:** PROJECT_SPEC §17 M3 acceptance ("a manual run with the real agent demonstrates feedback and a gate block"); ADR-0005 D9; `docs/progress/M3.md` Phase 0/D.
+- **Classification:** Manual acceptance step / recorded observation.
+- **Status:** Open (automated fake-hook + temp-probe coverage is complete; a maintainer run with real OpenCode against the generated plugin is still the M3 manual acceptance). Discovery was verified with a temp HOME/XDG probe on OpenCode v2.6.6: both `plugin/` and `plugins/` roots are read; managed path is `<root>/plugins/agentkit.js`. No real `~/.config/opencode` or repository config was modified by tests.
+- **Decision:** Keep automated tests isolated to temp HOME/XDG and generated plugins; do not depend on a real `opencode` binary in tests. Record the maintainer manual run when performed. `file.edited` remains omitted per M3-01.

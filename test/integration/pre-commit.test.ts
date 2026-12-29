@@ -13,6 +13,7 @@ import {
 } from '../../src/modules/verify/trust.js';
 import {
   cliPath,
+  countCheckResults,
   git,
   makeCliFixture,
   makeCtx,
@@ -39,6 +40,20 @@ requirements:
   completion:
     - { check: bad, minCoverage: full }
 `;
+
+const EDIT_TIER_CONFIG = `version: 1
+checks:
+  edit-only:
+    run: [node, -e, process.exit(1)]
+    tools: [node]
+    on: [edit]
+requirements:
+  completion:
+    - { check: edit-only, minCoverage: full }
+`;
+
+const PROJECT_ROOT = path.resolve(import.meta.dirname, '..', '..');
+const BOOTSTRAP_PATH = path.join(PROJECT_ROOT, 'dist', 'hook-bootstrap.cjs');
 
 function hookPath(fx: CliFixture): string {
   return path.join(fx.repoDir, '.git', 'hooks', 'pre-commit');
@@ -167,5 +182,106 @@ describe('git pre-commit integration (spec §14 init/uninstall, §17 M2; M2-R-5)
     expect(after).not.toContain(HOOK_BEGIN_MARKER);
     expect(after).not.toContain(HOOK_END_MARKER);
     expect(after).not.toContain('verify --tier commit');
+  }, 120_000);
+
+  it('M3-R-4: edit-tier selection + trust gating in hook pipeline; git pre-commit bootstrap stays hard backstop', async () => {
+    const fx = makeCliFixture('precommit-m3-r4-', {
+      files: {
+        '.agentkit/config.yml': EDIT_TIER_CONFIG,
+        'notes.md': 'x\n',
+      },
+    });
+    const editInput = JSON.stringify({
+      tool: 'edit',
+      sessionID: 'ses_m3_r4',
+      id: 'call_m3_r4',
+      input: { path: 'notes.md' },
+      status: 'completed',
+      result: { output: 'edited', content: [], metadata: {} },
+    });
+    const hookArgs = [
+      'hook',
+      '--agent',
+      'opencode',
+      '--event',
+      'tool.execute.after',
+      '--class',
+      'observe',
+    ];
+
+    // Untrusted check set: edit tier does not run repo-defined checks.
+    const untrustedHook = runCli(fx, hookArgs, { input: editInput });
+    expect(untrustedHook.status).toBe(0);
+    const untrustedJson = JSON.parse(untrustedHook.stdout.trim()) as {
+      verdict: string;
+      report: string;
+    };
+    expect(untrustedJson.verdict).toBe('warn');
+    expect(untrustedJson.report).toContain('UNVERIFIED');
+    expect(untrustedJson.report).toContain('untrusted (first-seen)');
+    expect(untrustedJson.report).toContain('check edit-only: source=not-run');
+    expect(countCheckResults(fx)).toBe(0);
+
+    // Trusted: the edit tier selects the `on: [edit]` check and reports its
+    // failed result through the edit feedback path.
+    await approve(fx);
+    const trustedHook = runCli(fx, hookArgs, { input: editInput });
+    expect(trustedHook.status).toBe(0);
+    const trustedJson = JSON.parse(trustedHook.stdout.trim()) as {
+      verdict: string;
+      report: string;
+    };
+    expect(trustedJson.verdict).toBe('warn');
+    expect(trustedJson.report).toContain('edit-checks-failed');
+    expect(trustedJson.report).toContain(
+      'check edit-only: source=ran status=failed',
+    );
+    expect(countCheckResults(fx)).toBeGreaterThan(0);
+
+    // Git bootstrap (`--agent git --event commit.pre`) is a hard backstop on
+    // an untrusted repo: block exit 1, unverified, no checks run.
+    const untrustedRepo = makeCliFixture('precommit-m3-r4-git-untrusted-', {
+      files: { '.agentkit/config.yml': PASS_CONFIG, 'a.txt': 'x\n' },
+    });
+    const gitUntrusted = spawnSync(
+      process.execPath,
+      [
+        BOOTSTRAP_PATH,
+        '--agent',
+        'git',
+        '--event',
+        'commit.pre',
+        '--class',
+        'gate',
+      ],
+      { cwd: untrustedRepo.repoDir, env: untrustedRepo.env, encoding: 'utf8' },
+    );
+    expect(gitUntrusted.status).toBe(1);
+    expect(gitUntrusted.stdout).toContain('untrusted (first-seen)');
+    expect(gitUntrusted.stdout).toContain('verdict=unverified');
+    expect(gitUntrusted.stderr).toContain('agentkit: blocked');
+    expect(countCheckResults(untrustedRepo)).toBe(0);
+
+    // A satisfied trusted repo passes through the same bootstrap path.
+    const passingRepo = makeCliFixture('precommit-m3-r4-git-pass-', {
+      files: { '.agentkit/config.yml': PASS_CONFIG, 'a.txt': 'x\n' },
+    });
+    await approve(passingRepo);
+    const gitPass = spawnSync(
+      process.execPath,
+      [
+        BOOTSTRAP_PATH,
+        '--agent',
+        'git',
+        '--event',
+        'commit.pre',
+        '--class',
+        'gate',
+      ],
+      { cwd: passingRepo.repoDir, env: passingRepo.env, encoding: 'utf8' },
+    );
+    expect(gitPass.status).toBe(0);
+    expect(gitPass.stdout).toContain('verdict=satisfied');
+    expect(gitPass.stdout).toContain('check ok: source=ran status=passed');
   }, 120_000);
 });
