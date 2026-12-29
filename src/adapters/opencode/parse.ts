@@ -45,6 +45,7 @@ const KNOWN_EVENT_FIELDS = new Set([
   'durable',
   'location',
   'data',
+  'continuation',
 ]);
 
 type Obj = Record<string, unknown>;
@@ -222,6 +223,7 @@ function parseEventStream(raw: Obj, ctx: ParseCtx): ParseResult {
     repoId: ctx.repoId,
     payload: computePayloadRef(raw),
   };
+  if (typeof raw.continuation === 'boolean') event.continuation = raw.continuation;
   const ext = preservedExt(raw, KNOWN_EVENT_FIELDS, 'opencode');
   if (ext !== undefined) event.ext = ext;
   return { ok: true, event };

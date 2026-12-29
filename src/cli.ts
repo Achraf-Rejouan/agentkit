@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { Command } from 'commander';
 import { realFsOps } from './store/fsops.js';
@@ -55,6 +56,10 @@ import {
   findRecorderRoot,
   sanitizeRecorderJsonl,
 } from './pipeline/sanitize.js';
+import { opencodeAdapter } from './adapters/opencode/index.js';
+import type { Opts } from './schema/adapters.js';
+import { collectDoctorLines } from './modules/doctor.js';
+import { formatHookBench, runHookBench } from './bench/hook.js';
 
 const EXIT_OK = 0;
 const EXIT_UNSATISFIED = 10;
@@ -394,6 +399,115 @@ function initCommand(apply: boolean): number {
   return EXIT_OK;
 }
 
+/** Locate the built dependency-free bootstrap bundle (dist or .test-build). */
+function resolveBootstrapPath(): string {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    path.join(here, 'hook-bootstrap.cjs'),
+    path.resolve(here, '..', 'dist', 'hook-bootstrap.cjs'),
+    path.resolve(here, '..', '..', 'dist', 'hook-bootstrap.cjs'),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return candidates[candidates.length - 1]!;
+}
+
+function adapterScope(scopeRaw: string): 'user' | 'project' {
+  if (scopeRaw !== 'user' && scopeRaw !== 'project') {
+    throw new CliError(`invalid scope: ${scopeRaw} (expected user | project)`, EXIT_INTERNAL);
+  }
+  return scopeRaw;
+}
+
+function adapterOpts(scope: 'user' | 'project', repoDir: string): Opts {
+  const homeDir = process.env.HOME ?? process.env.USERPROFILE ?? '';
+  const configHome = process.env.XDG_CONFIG_HOME;
+  return {
+    scope,
+    homeDir,
+    repoDir,
+    ...(configHome !== undefined && configHome.length > 0 ? { configHome } : {}),
+    nodePath: process.execPath,
+    bootstrapPath: resolveBootstrapPath(),
+  };
+}
+
+function printPreview(preview: string): void {
+  for (const line of preview.split('\n')) {
+    process.stdout.write(`  ${line}\n`);
+  }
+}
+
+/** `agentkit init --agent opencode [--scope user|project] [--apply]` (ADR-0005 D9). */
+async function initAgentCommand(
+  agent: string,
+  scopeRaw: string,
+  apply: boolean,
+): Promise<number> {
+  if (agent !== 'opencode') {
+    throw new CliError(`unsupported agent: ${agent}`, EXIT_INTERNAL);
+  }
+  const scope = adapterScope(scopeRaw);
+  const { layout, repoId } = resolveRepo();
+  const repoRoot = process.cwd();
+  const opts = adapterOpts(scope, repoRoot);
+  const plan = await opencodeAdapter.plan('install', opts);
+  process.stdout.write(`init plan (opencode, scope=${scope}):\n`);
+  printPreview(plan.preview);
+  if (!apply) {
+    process.stdout.write('run `agentkit init --agent opencode --apply` to perform these steps\n');
+    return EXIT_OK;
+  }
+  ensureRepoDirs(layout, repoId);
+  const result = await opencodeAdapter.apply(plan);
+  process.stdout.write(
+    `init applied: agent=opencode scope=${scope} action=${result.action} written=${result.written.length} backups=${result.backups.length} skipped=${result.skipped.length}\n`,
+  );
+  return result.action === 'refuse' ? EXIT_UNSATISFIED : EXIT_OK;
+}
+
+/** `agentkit uninstall --agent opencode [--scope user|project]` (ADR-0005 D9). */
+async function uninstallAgentCommand(agent: string, scopeRaw: string): Promise<number> {
+  if (agent !== 'opencode') {
+    throw new CliError(`unsupported agent: ${agent}`, EXIT_INTERNAL);
+  }
+  const scope = adapterScope(scopeRaw);
+  const repoRoot = process.cwd();
+  const opts = adapterOpts(scope, repoRoot);
+  const plan = await opencodeAdapter.plan('uninstall', opts);
+  process.stdout.write(`uninstall plan (opencode, scope=${scope}):\n`);
+  printPreview(plan.preview);
+  const result = await opencodeAdapter.apply(plan);
+  process.stdout.write(
+    `uninstall: agent=opencode scope=${scope} action=${result.action} removed=${result.removed.length} written=${result.written.length} skipped=${result.skipped.length}\n`,
+  );
+  return result.action === 'refuse' ? EXIT_UNSATISFIED : EXIT_OK;
+}
+
+/** `agentkit doctor` without `--live` (spec §10.3; ADR-0005 D9). */
+async function doctorCommand(options: { live?: boolean; printAnchor?: boolean }): Promise<number> {
+  const { layout, repoId } = resolveRepo();
+  const repoRoot = process.cwd();
+  const lines = await collectDoctorLines({
+    repoDir: repoRoot,
+    repoId,
+    layout,
+    nodePath: process.execPath,
+    bootstrapPath: resolveBootstrapPath(),
+  });
+  if (options.printAnchor === true) {
+    lines.push('anchor: not printed in M3 (print-anchor reserved for the M4 canary)');
+  }
+  if (options.live === true) {
+    lines.push('live canary: not run in M3 (Guard arrives in M4; explicit consent required)');
+  }
+  for (const line of lines) {
+    process.stdout.write(`${line}\n`);
+  }
+  return EXIT_OK;
+}
+
 /** `agentkit evidence list|show` (spec §14, §17 U3 report content). */
 function evidenceCommand(action: 'list' | 'show', checkId?: string): number {
   const { layout, repoId } = resolveRepo();
@@ -622,7 +736,17 @@ program
   .command('init')
   .description('detect toolchains, suggest checks, preview (pure plan) and apply')
   .option('--apply', 'write config, install hook and initialize the store')
-  .action((options: { apply?: boolean }) => {
+  .option('--agent <agent>', 'install an agent adapter (opencode)')
+  .option('--scope <scope>', 'agent adapter install scope: user | project', 'user')
+  .action(async (options: { apply?: boolean; agent?: string; scope?: string }) => {
+    if (options.agent !== undefined) {
+      process.exitCode = await initAgentCommand(
+        options.agent,
+        options.scope ?? 'user',
+        options.apply === true,
+      );
+      return;
+    }
     process.exitCode = initCommand(options.apply === true);
   });
 
@@ -699,9 +823,42 @@ program
 
 program
   .command('uninstall')
-  .description('remove the agentkit pre-commit hook idempotently')
-  .action(() => {
+  .description('remove the agentkit pre-commit hook or an agent adapter idempotently')
+  .option('--agent <agent>', 'uninstall an agent adapter (opencode)')
+  .option('--scope <scope>', 'agent adapter uninstall scope: user | project', 'user')
+  .action(async (options: { agent?: string; scope?: string }) => {
+    if (options.agent !== undefined) {
+      process.exitCode = await uninstallAgentCommand(options.agent, options.scope ?? 'user');
+      return;
+    }
     process.exitCode = uninstallCommand();
+  });
+
+program
+  .command('doctor')
+  .description('report installation, truthful block status, store health and flags (no --live in M3)')
+  .option('--live', 'run the live canary (requires consent; not available in M3)')
+  .option('--print-anchor', 'print the trust/log anchor')
+  .action(async (options: { live?: boolean; printAnchor?: boolean }) => {
+    process.exitCode = await doctorCommand(options);
+  });
+
+const bench = program.command('bench').description('non-gating benchmarks (E1)');
+
+bench
+  .command('hook')
+  .description('measure hook bootstrap cold start and full pipeline p50/p95')
+  .option('--runs <n>', 'number of timed runs', '10')
+  .action((options: { runs?: string }) => {
+    const runs = Number(options.runs ?? '10');
+    if (!Number.isSafeInteger(runs) || runs < 1) {
+      throw new CliError(`invalid --runs value: ${options.runs ?? ''}`, EXIT_INTERNAL);
+    }
+    const result = runHookBench({ bootstrapPath: resolveBootstrapPath(), runs });
+    for (const line of formatHookBench(result)) {
+      process.stdout.write(`${line}\n`);
+    }
+    process.exitCode = EXIT_OK;
   });
 
 if (process.argv[2] === 'hook') {
