@@ -1,5 +1,7 @@
 # MASTER_IMPLEMENTATION_PROMPT.md
 
+**Aligned with:** `PROJECT_SPEC.md` Revision 1.5 (OpenCode-first M3 amendment).
+
 You are an AI coding agent implementing **agentkit** (working title): a local, offline-first engineering layer around AI coding agents that verifies what agents change, enforces a small set of policies, and keeps a tamper-evident local record. You are building it from a frozen specification. **You are not here to redesign it.**
 
 ---
@@ -129,20 +131,22 @@ Complete each milestone, including its acceptance tests, before starting the nex
 
 **Done when:** `agentkit verify` and the pre-commit hook work on both sample repos offline; evidence reuse demonstrably skips re-running unchanged checks; every non-reusable result explains why via `evidence show`.
 
-### M3 — Hook path and first adapter (Claude Code)
+### M3 — Hook path and first adapter (OpenCode)
+
+The first adapter is **OpenCode**, using the V2 plugin API observed on v2.6.6 (v2.7.0 only if confirmed by M3 acceptance). The M3 install scope subscribes to post-tool, idle and session-start only; pre-tool enforcement arrives in M4. For OpenCode, "blocked" at completion means a bounded re-prompt (completion-strength feedback); the Git pre-commit gate is the hard backstop. Claude Code moves to a later adapter.
 
 **First tasks:**
 
 1. `fixture record` / `fixture sanitize` tooling. Record real payloads **in a scratch repo** (ask the user to run the agent, or provide instructions); sanitize and commit them. **Take field names only from these fixtures**; never invent them.
-2. Adapter contract, capabilities with honest `confidence`, `plan`/`apply` install flow with diff preview and backups, `probe`.
+2. Adapter contract, capabilities with honest `confidence`, `plan`/`apply` install flow with diff preview and backups, `probe`; M3 install scope is post-tool, idle and session-start only.
 3. Binding (`parse`/`respond`), static `AdapterFallback` data (`events: Record<string, {class, tool}>`, `lowRiskTools`, `toolNamePath`), bootstrap (dependency-free CJS) with `resolveClass` (class **and confidence**), unresolved-denies-without-running-main behavior, recognized-event fallback by class, shell-wrapper generation, `degraded.log` best effort carrying confidence, class, cause and reason.
 4. Pipeline: `riskHint`, planner, failure table implementation (`failureOutcome`), merge precedence, report, log-before-respond ordering, deadline handling.
-5. Edit-tier feedback and Stop-tier completion gate with loop control and `continuation` handling.
+5. Post-tool edit-tier feedback and idle completion feedback-retry with loop control and `continuation` handling (no pre-tool enforcement in M3).
 6. `doctor` (without `--live`): installation state, configured-vs-verified block truth, trust states, log integrity.
 
 **Required tests:** every "Failure, fallback and planning" and "Adapters" test in spec §15.2, including: an unknown event carrying `Read` is denied; an unknown agent carrying `Read` is denied; an unknown tool is denied; a recognized gate event carrying `Read` follows the documented degraded low-risk allow; a sentinel main module proves main is never run for unresolved classifications; U1, U2, U3 through a fake hook harness; bundle check that the bootstrap imports only Node built-ins.
 
-**Done when:** the user can run the real agent against a sample repo and observe feedback and a gate block; block status shows `configured-only` until a live canary is run.
+**Done when:** the user can run the real OpenCode agent against a sample repo and observe edit feedback and a bounded completion re-prompt (with the Git pre-commit gate as the hard backstop); block status shows `configured-only` until a live canary is run.
 
 ### M4 — Guard v1
 
@@ -154,7 +158,7 @@ Complete each milestone, including its acceptance tests, before starting the nex
 
 ### M5 — Second agent and compatibility matrix
 
-Run experiment E2 (OpenCode vs Cursor) using recorded fixtures and the live canary; implement the chosen adapter honoring its real capabilities; generate `docs/compat-matrix.md` from test output; shared contract suite passes for both adapters. Record the experiment outcome in an ADR.
+Experiment E2 is resolved by the recorder results (see spec §18.2); do not rerun the OpenCode-vs-Cursor comparison. Choose the second adapter at M5 by experiment among the remaining candidates using recorded fixtures and the live canary; implement the chosen adapter honoring its real capabilities; generate `docs/compat-matrix.md` from test output; shared contract suite passes for both adapters. Claude Code is a later adapter, not an M3 or mandatory M5 choice. Record the experiment outcome in an ADR.
 
 ### M6 — Hardening and release
 

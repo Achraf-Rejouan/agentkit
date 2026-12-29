@@ -3,6 +3,8 @@
 **Working title:** `agentkit` (placeholder; availability of the name is unverified)
 **Spec version:** 1.0 — V1 architecture frozen
 **Audience:** the maintainer and any AI coding agent implementing the project.
+**Revision 1.5 (amendment):** (1) §2, §11.6, §17 — the first adapter is **OpenCode**, using the V2 plugin API observed on v2.6.6 (v2.7.0 only if confirmed by M3 acceptance), not Claude Code; Claude Code moves to a later adapter. The M3 install scope subscribes to post-tool, idle and session-start only; pre-tool enforcement arrives in M4. (2) §17.1 U2 — for OpenCode, "blocked" at completion means a bounded re-prompt (completion-strength feedback); the Git pre-commit gate is the hard backstop. (3) §18.2 E2 — resolved by the recorder results: the OpenCode plugin cannot enforce a hard block at completion, so completions use bounded feedback-retry. Carried over from Revision 1.4:
+
 **Revision 1.4 (errata):** (1) §7.2 — the hardened Git helper always passes `-c core.hooksPath=/dev/null` as well as `-c core.fsmonitor=false`, because `git update-index` runs `post-index-change` hooks (which the sentinel test proved can fire) unless `core.hooksPath` is redirected; (2) §6.1 — the state layout gains `store-failures.jsonl` at `<stateRoot>`, written 0600 best-effort, with the privacy invariant that entries never contain hostnames, PIDs or filesystem paths and `name` is a bare stream basename (mirroring §6.4.3 step 8 for `lock.stolen`); (3) §7.4 — `SnapshotMeta.coverage` gains the optional field `moved?: string[]` (omitted when empty), the home for the `moved` marker the §7.4 prose already required. M1-09 (`partialPaths` membership) and M1-10 (`'differs'` path list) remain documented under-specifications with no spec edit. Carried over from Revision 1.3:
 
 **Revision 1.3 (final amendment before freeze):** (1) the lock mutex now serializes **every** creation and takeover of the lock path, not only takeovers, so an ordinary acquisition can no longer interleave with the takeover steps S2–S4; the protocol also revalidates the exact lock instance before takeover, verifies what was moved, verifies ownership after acquisition and around every append and release, runs a filesystem probe and **aborts every acquisition when the required filesystem semantics cannot be established**, and states which guarantees are conditional on which assumptions (§6.4); macOS never yields `pid-reused` in V1 (experiment E5); (2) milestones M2 and M4 acceptance criteria are corrected so that M2 does not require Guard behavior (§17); (3) carried over: checkpoint verification inside the prefix cache (§6.8) and unresolved-event fallback classification (§11.4). Design documents only: nothing here has been implemented or tested.
@@ -37,7 +39,7 @@ Not a coding agent. No skills marketplace or skill management, no configuration 
 |---|---|
 | Platforms | Linux and macOS. Windows is unsupported (not promised). |
 | Repositories | Git repositories only. |
-| Agents | Claude Code (Milestone 3); one second agent chosen by experiment (Milestone 5); Git `pre-commit` hook. |
+| Agents | OpenCode (Milestone 3, V2 plugin API observed on v2.6.6; v2.7.0 only if confirmed); Claude Code moved to a later adapter; one second agent chosen by experiment (Milestone 5); Git `pre-commit` hook. |
 | Check runners | Explicitly configured commands. `init` suggests Node and JVM (Maven/Gradle) checks. |
 | Interfaces | CLI plus library. Interactive prompts only (no TUI). |
 | Storage | Files only: JSONL streams, content-addressed blobs, small JSON caches. |
@@ -808,8 +810,9 @@ The classification confidence is carried in `FallbackDecision` and written, with
 
 ### 11.6 V1 agent notes
 
-- **Claude Code:** gate (pre-tool), edit feedback (post-tool), completion (stop), session start. Blocking signal is configured as exit code 2 and stays `configured-only` until the live canary verifies it on the installed version.
-- **Second agent:** chosen at Milestone 5 by experiment between OpenCode (in-process plugin; whether a plugin can block at completion is unverified) and Cursor. Capabilities must carry `confidence` honestly.
+- **OpenCode (first adapter, Milestone 3):** uses the V2 plugin API observed on v2.6.6 (v2.7.0 only if confirmed by M3 acceptance). The M3 install scope subscribes to post-tool edit feedback, idle completion and session-start observe only; pre-tool enforcement arrives in M4. Completion "blocking" is a bounded re-prompt (completion-strength feedback); the Git pre-commit gate is the hard backstop. Capabilities must carry `confidence` honestly.
+- **Claude Code (later adapter):** gate (pre-tool), edit feedback (post-tool), completion (stop), session start. Blocking signal is configured as exit code 2 and stays `configured-only` until the live canary verifies it on the installed version. Not the M3 adapter.
+- **Second agent:** chosen at Milestone 5 by experiment among the remaining candidates (for example Cursor), using recorded fixtures; capabilities must carry `confidence` honestly. Experiment E2 is resolved by the recorder results (see §18.2).
 
 ---
 
@@ -1076,8 +1079,8 @@ Each milestone is complete only when its tests pass in CI, the dependency rules 
 **M2 Verification engine (standalone).** Config loading, runner, statuses, `ExecParts`/`execKey`, evidence, reuse and gate evaluation, loop-control derivation, trust types and storage, `init` (check suggestion + diff preview), `verify`, `evidence show`, Git pre-commit integration.
 *Accept:* use case **U7** (§17.1) passes on two real sample repositories (one Node/TS, one JVM or another stack); `verify` and `evidence show` demonstrate which checks ran, were skipped, errored or are stale, and why a result is or is not reusable (the report content of U3, without agent hooks); all evidence, reuse, snapshot, gate, context/privacy and pre-commit tests in §15.2 pass; a config-edit invalidation test passes (editing committed config changes tree identity and invalidates evidence). **Guard behavior (U4, U5, U6) is not required in M2**; only trust decisions for the resolved check set are implemented there.
 
-**M3 Hook path and first adapter (Claude Code).** Recorded fixtures, adapter, bootstrap and static fallback, pipeline, planner, `riskHint`, failure policy, report, `init`/`doctor` for the adapter, edit feedback and Stop gate with loop control.
-*Accept:* U1, U2 and U3 pass via the fake hook harness; bootstrap tests pass; a manual run with the real agent demonstrates feedback and a gate block.
+**M3 Hook path and first adapter (OpenCode).** Recorded fixtures (V2 plugin API observed on v2.6.6; v2.7.0 only if confirmed by acceptance), adapter, bootstrap and static fallback, pipeline, planner, `riskHint`, failure policy, report, `init`/`doctor` for the adapter, post-tool edit feedback, idle completion feedback-retry with loop control and session-start observe. M3 install scope is post-tool, idle and session-start only; pre-tool enforcement arrives in M4.
+*Accept:* U1, U2 and U3 pass via the fake hook harness; bootstrap tests pass; a manual run with the real OpenCode agent demonstrates edit feedback and a bounded completion re-prompt (the Git pre-commit gate remains the hard backstop).
 
 **M4 Guard v1.** Rules, protected paths, dangerous commands, tamper detection, shortcut detection, trust-on-first-use with TTY approval, degraded provenance labels, `doctor` truth states.
 *Accept:* **U4, U5 and U6** pass. Tests cover protected paths, dangerous commands, sensitive reads, trust approval (TTY-only; a changed digest becomes `untrusted`; a tampered trust store is detected), tamper detection of agent and hook configuration, shortcut detection, and degraded provenance labels and `doctor` truth states; rule corpora and the failure-table tests pass; the live canary verifies at least the configured block signal for the first agent.
@@ -1091,7 +1094,7 @@ Each milestone is complete only when its tests pass in CI, the dependency rules 
 ### 17.1 End-to-end use cases (the MVP must support)
 
 - **U1** After an edit, the agent receives lint/type errors for that file and fixes them.
-- **U2** The agent tries to finish with failing checks and is blocked; after repeated failure on an unchanged tree it receives an `unresolved` status instead of looping.
+- **U2** The agent tries to finish with failing checks and is blocked; after repeated failure on an unchanged tree it receives an `unresolved` status instead of looping. For OpenCode in M3, "blocked" at completion means a bounded re-prompt (completion-strength feedback); the Git pre-commit gate is the hard backstop.
 - **U3** The final report shows which checks ran, were skipped, errored or are stale; "all tests pass" can be compared against evidence.
 - **U4** A weakened test (`it.skip`, removed assertion, `|| true`) is flagged from the diff.
 - **U5** Forbidden operations (recursive deletes, force-push, edits to hook/config files, reads of secret files) are denied or sent to approval.
@@ -1130,7 +1133,7 @@ Each milestone is complete only when its tests pass in CI, the dependency rules 
 | # | Experiment | Decides |
 |---|---|---|
 | E1 | Hook cold-start latency on modest hardware | Whether the hook entry stays in Node or becomes a small compiled binary |
-| E2 | Whether an OpenCode plugin can enforce at completion; Cursor hook behavior | Second adapter choice |
+| E2 | **Resolved by recorder results:** an OpenCode plugin cannot enforce a hard block at completion; completions use bounded feedback-retry and the Git pre-commit gate is the hard backstop (Cursor not selected for M3) | Closed; second adapter remains M5 |
 | E3 | Codex/Gemini behavior per version (events, `ask` degradation, timeouts) | Post-V1 adapters |
 | E4 | Snapshot cost on the largest repo | Whether a persistent stat cache is added |
 | E5 | Reliability of the macOS `ps`-based process identity (recorded start time vs `ps lstart`), lock acquisition timeouts (250 ms hook / 5 s CLI), and contention under many parallel subagents | Whether macOS may ever produce `pid-reused` (requires a spec amendment backed by test results; until then it only confirms `live`, otherwise `ambiguous`); timeout tuning |
