@@ -11,15 +11,31 @@ export const OPENCODE_OBSERVED_VERSION = '2.6.6';
  * Honest capabilities (spec §11.2, §11.5, §15.2 "Adapters"):
  * only v2.6.6 has observed evidence for `tool.execute.after` (P3 edit
  * feedback) and the idle hook completion re-prompt (P2). `session.created`
- * observe is assumed (never observed in the recording). Pre-tool blocking
- * (`execute.before`, P1) is not installed in M3 (Guard is M4), so no
- * `tool.pre` support is declared.
+ * observe is assumed (never observed in the recording). M4 subscribes
+ * pre-tool blocking (`execute.before`, P1) but marks `tool.pre` verified only
+ * when a persisted BlockStatus verifies the block signal for the installed
+ * version; otherwise the planner reports it as `configured`.
  */
 export async function opencodeCapabilities(env: AdapterEnv): Promise<AdapterCapabilities> {
   const version = env.agentVersion;
   const observed = version === OPENCODE_OBSERVED_VERSION;
   const confidence = observed ? 'observed' : 'assumed';
+  const preToolVerified =
+    env.blockStatus?.truth === 'verified' &&
+    !env.blockStatus.commandRan &&
+    env.blockStatus.verifiedAgentVersion !== undefined &&
+    version !== undefined &&
+    env.blockStatus.verifiedAgentVersion === version;
   const events: EventSupport[] = [
+    {
+      kind: 'tool.pre',
+      native: 'tool.execute.before',
+      effects: ['block'],
+      sync: true,
+      failMode: 'closed',
+      confidence,
+      ...(preToolVerified ? { verified: true } : {}),
+    },
     {
       kind: 'tool.post',
       native: 'tool.execute.after',

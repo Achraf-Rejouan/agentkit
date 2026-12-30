@@ -33,6 +33,7 @@ export {
   decisionSchema,
   degradedCauseSchema,
   findingSchema,
+  needsApprovalSchema,
   normalizedEventSchema,
   payloadRefSchema,
 } from './events.js';
@@ -40,9 +41,16 @@ export type {
   Decision,
   DegradedCause,
   Finding,
+  NeedsApproval,
   NormalizedEvent,
   PayloadRef,
 } from './events.js';
+
+export {
+  blockStatusSchema,
+  enforcementTruthSchema,
+} from './truth.js';
+export type { BlockStatus, EnforcementTruth } from './truth.js';
 
 export { logRecordSchema } from './records.js';
 export type { LogRecord } from './records.js';

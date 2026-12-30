@@ -26,14 +26,17 @@ import {
 import { ensureFilesystemProbe } from '../store/probe.js';
 import { readStoreFailureFlags } from '../store/flags.js';
 import type { StoreLayout } from '../store/paths.js';
+import { readBlockStatus } from './guard/block-status.js';
+import { collectAgentConfigSubjects } from './guard/tamper.js';
+import { decideTrustSubject, readGuardTrustEntries } from './guard/trust.js';
 
 /**
  * `doctor` without `--live` (spec §10.3, §12.6, §15.2 "Adapters";
  * ADR-0005 D9): reports installation per agent/scope, plugin digest, node
  * path validity, store permissions, log/ledger verification, lock state,
  * filesystem probe, trust state, degraded.log counts, labels, launch
- * failure facts and the configured-vs-verified truth table (everything is
- * `configured-only`/`unknown` until the M4 live canary).
+ * failure facts and the configured-vs-verified truth table (nothing claims
+ * `verified` until a live canary records a matching BlockStatus).
  */
 
 export interface DoctorOptions {
@@ -195,7 +198,6 @@ export async function collectDoctorLines(options: DoctorOptions): Promise<string
   };
 
   lines.push('doctor:');
-  lines.push('pre-tool enforcement: not installed (Guard arrives in M4)');
   lines.push(
     'enforcement plan: edit-feedback=feedback (inject-context, observed on 2.6.6); completion-gate=feedback-retry (soft; git pre-commit is the hard backstop); session-observe=notify-only (assumed)',
   );
@@ -270,20 +272,52 @@ export async function collectDoctorLines(options: DoctorOptions): Promise<string
   );
   if (!probe.installed) flags.push('agent-not-found');
 
+  const storedBlock = readBlockStatus(options.layout, 'opencode');
   const classes = [...new Set(Object.values(opencodeFallback.events).map((event) => event.class))].sort();
-  const truthRows: TruthRow[] = classes.map((eventClass) => ({
-    agent: 'opencode',
-    eventClass,
-    status: computeBlockStatus({
+  const truthRows: TruthRow[] = classes.map((eventClass) => {
+    const isGate = eventClass === 'gate';
+    const verifiedEligible =
+      isGate &&
+      configured &&
+      storedBlock?.truth === 'verified' &&
+      storedBlock.commandRan !== true &&
+      storedBlock.verifiedAgentVersion !== undefined;
+    let status = computeBlockStatus({
       configured,
       blockExitCode:
         eventClass === 'gate' || eventClass === 'completion'
           ? opencodeFallback.block.exitCode
           : 0,
+      ...(verifiedEligible
+        ? {
+            verifiedAgentVersion: storedBlock.verifiedAgentVersion,
+            ...(storedBlock.verifiedAt !== undefined
+              ? { verifiedAt: storedBlock.verifiedAt }
+              : {}),
+          }
+        : {}),
       ...(probe.version !== undefined ? { currentAgentVersion: probe.version } : {}),
-    }),
-  }));
-  lines.push('truth table (configured-vs-verified; no live canary in M3):');
+    });
+    if (isGate && configured && status.truth !== 'verified' && storedBlock !== undefined) {
+      status = {
+        ...status,
+        ...(storedBlock.commandRan !== undefined
+          ? { commandRan: storedBlock.commandRan }
+          : {}),
+        ...(storedBlock.reason !== undefined ? { reason: storedBlock.reason } : {}),
+      };
+    }
+    return { agent: 'opencode', eventClass, status };
+  });
+  const gateStatus = truthRows.find((row) => row.eventClass === 'gate')?.status;
+  if (configured) {
+    lines.push(
+      `pre-tool enforcement: installed (tool.execute.before; truth=${gateStatus?.truth ?? 'configured-only'}; blocking=${gateStatus?.truth === 'verified' ? 'blocking' : 'configured'})`,
+    );
+  } else {
+    lines.push('pre-tool enforcement: not installed (plugin missing)');
+  }
+  lines.push('truth table (configured-vs-verified):');
   formatTruthTable(truthRows, (line) => {
     lines.push(`  ${line}`);
   });
@@ -386,6 +420,35 @@ export async function collectDoctorLines(options: DoctorOptions): Promise<string
     }
   }
 
+  // Agent/hook configuration tamper state (D4): labels + digests only.
+  try {
+    const entries = readGuardTrustEntries(options.layout, options.repoId);
+    const subjects = collectAgentConfigSubjects({
+      repoDir: options.repoDir,
+      homeDir,
+      ...(configHome !== undefined ? { configHome } : {}),
+      env,
+    });
+    if (subjects.length === 0) {
+      lines.push('agent-config: none');
+    } else {
+      for (const entry of subjects) {
+        const decision = decideTrustSubject(entries, entry.subject);
+        lines.push(
+          `agent-config ${entry.label}: state=${decision.state}${decision.state === 'untrusted' ? ` reason=${decision.reason}` : ''} digest=${entry.subject.digest}`,
+        );
+        if (
+          decision.state === 'untrusted' &&
+          (decision.reason === 'changed' || decision.reason === 'revoked')
+        ) {
+          flags.push(`agent-config-${decision.reason}`);
+        }
+      }
+    }
+  } catch {
+    lines.push('agent-config: trust-store-integrity=error');
+  }
+
   // Lock state and filesystem probe.
   const readers = createRealReaders();
   const lockBases: Array<{ name: string; base: string }> = [
@@ -485,10 +548,24 @@ export async function collectDoctorLines(options: DoctorOptions): Promise<string
   );
   if (bootstrapStat === undefined) flags.push('bootstrap-path-missing');
 
-  if (!configured) {
-    lines.push('configured-only: no verified block signal (no live canary; plugin not installed)');
+  if (gateStatus?.truth === 'verified') {
+    lines.push(
+      `verified: block signal verified on opencode ${probe.version ?? 'unknown'} (live canary)`,
+    );
+  } else if (gateStatus?.truth === 'stale') {
+    lines.push(
+      `stale: block signal verified on ${storedBlock?.verifiedAgentVersion ?? 'unknown'} but installed agent is ${probe.version ?? 'unknown'}; re-run \`agentkit doctor --live --yes\``,
+    );
+  } else if (!configured) {
+    lines.push('configured-only: no verified block signal (plugin not installed)');
+  } else if (storedBlock?.commandRan === true) {
+    lines.push(
+      'configured-only: live canary FAILED — the denied command ran; block signal not verified',
+    );
+  } else if (storedBlock?.reason !== undefined) {
+    lines.push(`configured-only: no verified block signal (canary reason=${storedBlock.reason})`);
   } else {
-    lines.push('configured-only: no verified block signal (live canary arrives in M4)');
+    lines.push('configured-only: no verified block signal (run `agentkit doctor --live --yes`)');
   }
   lines.push(`flags: ${flags.length > 0 ? [...new Set(flags)].join(',') : 'none'}`);
   return lines;

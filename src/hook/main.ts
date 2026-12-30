@@ -12,7 +12,9 @@ import { composeIntentsForEvent } from '../pipeline/intents.js';
 import { createVerifyModule } from '../pipeline/verify-module.js';
 import { MAX_BLOCKS_DEFAULT } from '../modules/verify/loop.js';
 import { checkSetDigest, decideTrust } from '../modules/verify/trust.js';
-import { loadConfig } from '../modules/verify/config.js';
+import { loadConfig, type ResolvedConfig } from '../modules/verify/config.js';
+import { createGuardModule } from '../modules/guard/module.js';
+import { readBlockStatus } from '../modules/guard/block-status.js';
 import { appendRecord } from '../store/log.js';
 import { realFsOps } from '../store/fsops.js';
 import { HOOK_LOCK_TIMEOUT_MS, type LockContext } from '../store/lock.js';
@@ -23,11 +25,12 @@ import { BUILTIN_FALLBACK_TABLE, resolveClass } from './fallback-core.js';
 import type { HookMainRequest, HookMainResult } from './bootstrap.js';
 
 /**
- * Hook main entry (spec §4.4, §11.4, §12, §17 M3): parse the raw hook payload
- * through the adapter, run the pipeline (empty Guard slot in M3, verify
- * module, trust gate), append the event/decision to the store before
- * responding, and produce the adapter's native response. Throws are caught by
- * the bootstrap and converted to the static fallback by class.
+ * Hook main entry (spec §4.4, §11.4, §12, §17 M3/M4): parse the raw hook
+ * payload through the adapter, run the pipeline (Guard module, verify module,
+ * trust gate), append the event/decision to the store before responding, and
+ * produce the adapter's native response. Raw command/paths travel only in
+ * memory via `guardContext` and are never logged. Throws are caught by the
+ * bootstrap and converted to the static fallback by class.
  */
 
 function safeJson<T>(value: T): JsonValue {
@@ -153,6 +156,50 @@ function syntheticParseFailureEvent(
   };
 }
 
+
+function extractRawInput(raw: unknown): Record<string, unknown> | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const input = (raw as Record<string, unknown>).input;
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return undefined;
+  return input as Record<string, unknown>;
+}
+
+/** In-memory guard inputs (never logged): raw command and raw paths. */
+function extractGuardContext(
+  raw: unknown,
+  repoRoot: string,
+  layout: StoreLayout,
+  config: ResolvedConfig,
+): Record<string, unknown> {
+  const input = extractRawInput(raw);
+  const result: Record<string, unknown> = {
+    repoDir: repoRoot,
+    stateRoot: layout.stateRoot,
+    protectedPaths: config.protectedPaths,
+    profile: config.profile,
+  };
+  if (input === undefined) return result;
+  const command =
+    typeof input.command === 'string'
+      ? input.command
+      : typeof input.cmd === 'string'
+        ? input.cmd
+        : undefined;
+  if (command !== undefined) result.command = command;
+  const rawPaths: string[] = [];
+  for (const key of ['path', 'filePath', 'file_path']) {
+    const value = input[key];
+    if (typeof value === 'string' && value.length > 0) rawPaths.push(value);
+  }
+  if (Array.isArray(input.paths)) {
+    for (const value of input.paths) {
+      if (typeof value === 'string' && value.length > 0) rawPaths.push(value);
+    }
+  }
+  if (rawPaths.length > 0) result.rawPaths = rawPaths;
+  return result;
+}
+
 function gitEvent(
   raw: unknown,
   repoId: string,
@@ -244,12 +291,16 @@ export async function runHookMain(request: HookMainRequest): Promise<HookMainRes
 
   let capabilities: AdapterCapabilities;
   if (request.agent === 'opencode') {
+    const blockStatus = readBlockStatus(layout, 'opencode');
     capabilities = await opencodeCapabilities({
       homeDir: process.env.HOME ?? '',
       repoDir: repoRoot,
-      configHome: process.env.XDG_CONFIG_HOME,
+      ...(process.env.XDG_CONFIG_HOME !== undefined
+        ? { configHome: process.env.XDG_CONFIG_HOME }
+        : {}),
       env: process.env,
       platform: process.platform,
+      ...(blockStatus !== undefined ? { blockStatus } : {}),
       now,
     });
   } else {
@@ -274,6 +325,19 @@ export async function runHookMain(request: HookMainRequest): Promise<HookMainRes
     ];
   }
 
+  const guardModule = createGuardModule({
+    repoDir: repoRoot,
+    repoId,
+    layout,
+    homeDir: process.env.HOME ?? '',
+    ...(process.env.XDG_CONFIG_HOME !== undefined
+      ? { configHome: process.env.XDG_CONFIG_HOME }
+      : {}),
+    env: process.env,
+    protectedPaths: config.protectedPaths,
+    profile: config.profile,
+  });
+
   const parseCtxForRespond: ParseCtx = {
     agent: { id: request.agent },
     repoDir: repoRoot,
@@ -286,6 +350,8 @@ export async function runHookMain(request: HookMainRequest): Promise<HookMainRes
     event,
     capabilities,
     intents,
+    guard: guardModule,
+    guardContext: extractGuardContext(raw, repoRoot, layout, config),
     verify: verifyModules,
     policy: {
       profile: config.profile,

@@ -87,6 +87,14 @@ export const findingSchema = z.strictObject({
   rule: z.string().optional(),
 });
 
+export const needsApprovalSchema = z.strictObject({
+  kind: z.enum(['agent-config', 'sensitive-read', 'ask']),
+  /** Stable non-absolute label/digest descriptor; never file contents. */
+  subject: z.string(),
+  digest: hashSchema.optional(),
+  message: z.string(),
+});
+
 export const decisionSchema = z.strictObject({
   verdict: verdictSchema,
   findings: z.array(findingSchema),
@@ -108,7 +116,11 @@ export const decisionSchema = z.strictObject({
       'report-degraded',
     ]),
   ),
+  /** Additive M4 field (spec §10.2): descriptors for TTY approval. */
+  needsApproval: z.array(needsApprovalSchema).optional(),
 });
+
+export type NeedsApproval = z.infer<typeof needsApprovalSchema>;
 
 export type DegradedCause = z.infer<typeof degradedCauseSchema>;
 export type Finding = z.infer<typeof findingSchema>;

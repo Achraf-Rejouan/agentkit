@@ -18,6 +18,7 @@ import type { Risk, Verdict } from '../schema/primitives.js';
 
 export const STRENGTH_ORDER: readonly Strength[] = [
   'blocking',
+  'configured',
   'feedback',
   'advisory',
   'post-hoc',
@@ -25,7 +26,8 @@ export const STRENGTH_ORDER: readonly Strength[] = [
 ];
 
 export const STRENGTH_RANK: Record<Strength, number> = {
-  blocking: 4,
+  blocking: 5,
+  configured: 4,
   feedback: 3,
   advisory: 2,
   'post-hoc': 1,
@@ -49,6 +51,7 @@ export function capsHash(caps: AdapterCapabilities): Hash {
       sync: event.sync,
       failMode: event.failMode,
       confidence: event.confidence,
+      verified: event.verified === true,
     }))
     .sort((a, b) =>
       a.kind === b.kind
@@ -71,11 +74,23 @@ function pointForEvent(
   event: EventSupport,
   strengthOverride?: Strength,
 ): EnforcementPoint {
+  const base = strengthOverride ?? strengthForEffects(event.effects);
+  // M4 D5: a blocking-capable pre-tool hook is only `blocking` when a live
+  // canary verified the block signal for the installed agent version;
+  // otherwise it is honestly `configured`.
+  if (event.kind === 'tool.pre' && base === 'blocking' && event.verified !== true) {
+    return {
+      kind: event.kind,
+      native: event.native,
+      strength: 'configured',
+      verified: false,
+    };
+  }
   return {
     kind: event.kind,
     native: event.native,
-    strength: strengthOverride ?? strengthForEffects(event.effects),
-    verified: false,
+    strength: base,
+    verified: base === 'blocking' && event.verified === true,
   };
 }
 

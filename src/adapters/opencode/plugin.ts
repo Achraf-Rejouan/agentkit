@@ -7,6 +7,9 @@ import type { GeneratedFile, PluginOpts } from '../../schema/adapters.js';
  * There are no environment-variable disable switches.
  *
  * Behaviour (from Phase 0 recorder probes):
+ * - `tool.execute.before`: pre-tool Guard gate (M4 D5); a deny decision throws
+ *   `Error(short reason)`, and a hook launch failure/timeout fails closed for
+ *   this gate class.
  * - `tool.execute.after`: edit/write feedback appended to result.output and
  *   result.content when the hook returns a non-allow decision (P3 observed).
  * - `experimental.idle` session hook and `session.idle` event backstop:
@@ -14,7 +17,6 @@ import type { GeneratedFile, PluginOpts } from '../../schema/adapters.js';
  *   times (P2 observed); events after a plugin re-prompt carry
  *   `continuation: true`.
  * - `session.created` observe: assumed, fires the hook without blocking.
- * - No `tool.execute.before` subscription: pre-tool Guard arrives in M4.
  */
 
 export const OPENCODE_PLUGIN_RELATIVE_PATH = 'plugins/agentkit.js';
@@ -123,6 +125,23 @@ function invoke(nativeEvent, payload, directory) {
   });
 }
 
+function shortDenyReason(decision) {
+  const report = typeof decision.report === 'string' ? decision.report : '';
+  const lines = report
+    .split(/\\r?\\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  const finding = lines.find((line) => line.startsWith('finding '));
+  let reason = finding || lines[0] || 'denied';
+  if (finding && reason.length > 180) reason = reason.slice(0, 180);
+  else if (!finding) {
+    const second = lines[1];
+    if (second && reason.length < 80) reason = reason + '; ' + second;
+  }
+  reason = reason.replace(/[^\\x20-\\x7e]/g, '?').slice(0, 200);
+  return reason.startsWith('agentkit:') ? reason : 'agentkit: denied: ' + reason;
+}
+
 function isEditTool(name) {
   return /^(edit|write|multiedit|patch|apply_patch|edit_file|write_file)$/i.test(String(name || ''));
 }
@@ -205,6 +224,18 @@ const plugin = {
     }
 
     if (isObject(context.tool) && typeof context.tool.hook === 'function') {
+      void context.tool.hook('execute.before', async (event) => {
+        if (!isObject(event)) return;
+        const outcome = await invoke('tool.execute.before', event, directory);
+        // Launch failure, timeout or malformed output fails closed for the
+        // gate class: the agent must not proceed on an unavailable Guard.
+        if (!outcome.ok || outcome.decision === null) {
+          throw new Error('agentkit: guard unavailable (fail-closed)');
+        }
+        if (outcome.decision.verdict === 'deny') {
+          throw new Error(shortDenyReason(outcome.decision));
+        }
+      });
       void context.tool.hook('execute.after', async (event) => {
         if (!isObject(event) || !isEditTool(event.tool)) return;
         const outcome = await invoke('tool.execute.after', event, directory);

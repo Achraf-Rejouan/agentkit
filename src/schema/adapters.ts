@@ -24,6 +24,12 @@ export const eventSupportSchema = z.strictObject({
   sync: z.boolean(),
   failMode: z.enum(['open', 'closed', 'configurable']),
   confidence: z.enum(['documented', 'observed', 'assumed']),
+  /**
+   * Additive M4 field (D5): true only when a live canary verified the block
+   * signal for this event on the installed agent version. Absent/false means
+   * a blocking-capable event is planned as `configured`, never `blocking`.
+   */
+  verified: z.boolean().optional(),
 });
 
 export const adapterCapabilitiesSchema = z.strictObject({
@@ -109,6 +115,7 @@ export const fallbackDecisionSchema = z.strictObject({
 
 export const strengthSchema = z.enum([
   'blocking',
+  'configured',
   'feedback',
   'advisory',
   'post-hoc',
@@ -263,6 +270,8 @@ export interface AdapterEnv {
   env: NodeJS.ProcessEnv;
   platform: NodeJS.Platform;
   agentVersion?: string;
+  /** Additive M4 field (D5/D6): latest recorded block status for the agent. */
+  blockStatus?: import('./truth.js').BlockStatus;
   now?: () => Date;
 }
 

@@ -29,9 +29,19 @@ const ALLOWED_SUBCOMMANDS = new Set([
   'write-tree',
   'diff-tree',
   'config',
+  'cat-file',
 ]);
 
-const FORBIDDEN_ANYWHERE = new Set(['--ext-diff', '--textconv', '--filters', '--no-filters']);
+const FORBIDDEN_ANYWHERE = new Set([
+  '--ext-diff',
+  '--textconv',
+  '--filters',
+  '--no-filters',
+  '--batch',
+  '--batch-check',
+  '--batch-all-objects',
+  '--allow-unknown-type',
+]);
 
 function reject(reason: string): never {
   throw new GitCommandRejectedError(reason);
@@ -99,6 +109,17 @@ export function validateGitArgs(args: readonly string[]): void {
       break;
     }
     case 'rev-parse': {
+      break;
+    }
+    case 'cat-file': {
+      // M4 D3 / proposed §7.2 erratum: only `cat-file blob <oid>`.
+      if (rest.length !== 2 || rest[0] !== 'blob') {
+        reject('cat-file is only allowed as `cat-file blob <oid>`');
+      }
+      const oid = rest[1] ?? '';
+      if (!/^[0-9a-f]{4,64}$/.test(oid)) {
+        reject('cat-file oid must be a lowercase hex object id');
+      }
       break;
     }
   }

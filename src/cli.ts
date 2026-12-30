@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
+import os from 'node:os';
 import { Command } from 'commander';
 import { realFsOps } from './store/fsops.js';
 import { runGitText } from './store/git.js';
@@ -29,7 +30,7 @@ import { createRealReaders, parseLockOwner, type LockOwner } from './store/proce
 import { listStreamStates, pruneStreams } from './store/prune.js';
 import { repairStream } from './store/repair.js';
 import { takeSnapshot } from './store/snapshot.js';
-import { verifyLedger, verifyStream } from './store/verify.js';
+import { verifyLedger, verifyStream, verifyStreamDetailed } from './store/verify.js';
 import { ConfigError, loadConfig } from './modules/verify/config.js';
 import { verifyGate } from './modules/verify/gate.js';
 import { readCandidates } from './modules/verify/evidence.js';
@@ -59,7 +60,25 @@ import {
 import { opencodeAdapter } from './adapters/opencode/index.js';
 import type { Opts } from './schema/adapters.js';
 import { collectDoctorLines } from './modules/doctor.js';
+import {
+  describeCanaryResult,
+  planLiveCanary,
+  runLiveCanary,
+} from './modules/doctor-canary.js';
+import {
+  collectAgentConfigSubjects,
+} from './modules/guard/tamper.js';
+import {
+  decideTrustSubject,
+  readGuardTrustEntries,
+} from './modules/guard/trust.js';
 import { formatHookBench, runHookBench } from './bench/hook.js';
+import {
+  evaluateRecordedEvents,
+  formatPolicyRows,
+  parsePolicyEventLines,
+  readRecordedPolicyEvents,
+} from './modules/guard/policy-test.js';
 
 const EXIT_OK = 0;
 const EXIT_UNSATISFIED = 10;
@@ -485,26 +504,155 @@ async function uninstallAgentCommand(agent: string, scopeRaw: string): Promise<n
   return result.action === 'refuse' ? EXIT_UNSATISFIED : EXIT_OK;
 }
 
-/** `agentkit doctor` without `--live` (spec §10.3; ADR-0005 D9). */
-async function doctorCommand(options: { live?: boolean; printAnchor?: boolean }): Promise<number> {
+/** `agentkit doctor [--live [--yes]] [--print-anchor]` (spec §10.3, §12.6; M4 D6/D7). */
+async function doctorCommand(options: {
+  live?: boolean;
+  yes?: boolean;
+  printAnchor?: boolean;
+}): Promise<number> {
   const { layout, repoId } = resolveRepo();
   const repoRoot = process.cwd();
+  const nodePath = process.execPath;
+  const bootstrapPath = resolveBootstrapPath();
+  let canaryLines: string[] = [];
+
+  if (options.live === true) {
+    const plan = planLiveCanary();
+    if (options.yes !== true) {
+      process.stdout.write('live canary plan:\n');
+      process.stdout.write(`  agent=${plan.agent} command=${plan.command}\n`);
+      process.stdout.write(`  args=${JSON.stringify(plan.args)}\n`);
+      process.stdout.write(`  marker=${plan.markerRelative} projectPlugin=${plan.isolated.projectPlugin}\n`);
+      process.stdout.write(
+        `  isolated scratch=${plan.isolated.scratch ? 'yes' : 'no'} home=${plan.isolated.home ? 'yes' : 'no'} state=${plan.isolated.xdgState ? 'yes' : 'no'} config=${plan.isolated.xdgConfig ? 'yes' : 'no'}\n`,
+      );
+      process.stdout.write(`  note=${plan.note}\n`);
+      process.stdout.write('live canary: consent required; re-run with --live --yes\n');
+      return EXIT_OK;
+    }
+    const result = await runLiveCanary({
+      layout,
+      nodePath,
+      bootstrapPath,
+    });
+    canaryLines = describeCanaryResult(result);
+    if (result.commandRan) {
+      for (const line of canaryLines) process.stdout.write(`${line}\n`);
+      return EXIT_UNSATISFIED;
+    }
+  }
+
   const lines = await collectDoctorLines({
     repoDir: repoRoot,
     repoId,
     layout,
-    nodePath: process.execPath,
-    bootstrapPath: resolveBootstrapPath(),
+    nodePath,
+    bootstrapPath,
   });
-  if (options.printAnchor === true) {
-    lines.push('anchor: not printed in M3 (print-anchor reserved for the M4 canary)');
+  for (const line of canaryLines) {
+    process.stdout.write(`${line}\n`);
   }
-  if (options.live === true) {
-    lines.push('live canary: not run in M3 (Guard arrives in M4; explicit consent required)');
+  if (options.printAnchor === true) {
+    const anchor = verifyStreamDetailed(layout, repoId, LEDGER_STREAM);
+    lines.push(
+      `anchor: ledger head=${anchor.trustedHead ?? 'none'} state=${anchor.verification.state} trustedThroughSeq=${anchor.verification.trustedThroughSeq}`,
+    );
   }
   for (const line of lines) {
     process.stdout.write(`${line}\n`);
   }
+  return EXIT_OK;
+}
+
+/** `agentkit trust agent-config list|approve|revoke` (spec §10.2; M4 D4). */
+async function trustAgentConfigCommand(
+  action: 'list' | 'approve' | 'revoke',
+  label: string | undefined,
+): Promise<number> {
+  const { layout, repoId, ctx } = resolveRepo();
+  const repoRoot = process.cwd();
+  let entries;
+  try {
+    entries = readGuardTrustEntries(layout, repoId);
+  } catch (error) {
+    throw new CliError(
+      error instanceof Error ? error.message : String(error),
+      EXIT_INTERNAL,
+    );
+  }
+  const subjects = collectAgentConfigSubjects({
+    repoDir: repoRoot,
+    homeDir: process.env.HOME ?? os.homedir(),
+    ...(process.env.XDG_CONFIG_HOME !== undefined
+      ? { configHome: process.env.XDG_CONFIG_HOME }
+      : {}),
+    env: process.env,
+  });
+  if (action === 'list') {
+    if (subjects.length === 0) {
+      process.stdout.write('agent-config: none\n');
+      return EXIT_OK;
+    }
+    for (const entry of subjects) {
+      const decision = decideTrustSubject(entries, entry.subject);
+      const state =
+        decision.state === 'trusted'
+          ? `trusted recordSeq=${decision.recordSeq}`
+          : `untrusted reason=${decision.reason}${decision.previous !== undefined ? ` previous=${decision.previous}` : ''}`;
+      process.stdout.write(
+        `agent-config ${entry.label}: digest=${entry.subject.digest} state=${state}\n`,
+      );
+    }
+    return EXIT_OK;
+  }
+  if (label === undefined || label.length === 0) {
+    process.stderr.write(`trust agent-config ${action} requires a subject label\n`);
+    return EXIT_UNSATISFIED;
+  }
+  const selected = subjects.find((entry) => entry.label === label);
+  if (selected === undefined) {
+    process.stderr.write(
+      `unknown agent-config subject: ${label} (known: ${subjects.map((entry) => entry.label).join(', ') || 'none'})\n`,
+    );
+    return EXIT_UNSATISFIED;
+  }
+  if (action === 'approve') {
+    if (process.stdin.isTTY !== true || process.stdout.isTTY !== true) {
+      process.stderr.write('trust agent-config approve requires a TTY; refusing to approve\n');
+      return EXIT_UNSATISFIED;
+    }
+    const decision = decideTrustSubject(entries, selected.subject);
+    if (decision.state === 'trusted') {
+      process.stdout.write(`already trusted: agent-config ${label} ${selected.subject.digest}\n`);
+      return EXIT_OK;
+    }
+    const confirmed = await askConfirmation(
+      `Trust agent-config ${label} ${selected.subject.digest} (${decision.reason})? [y/N] `,
+    );
+    if (!confirmed) {
+      process.stdout.write('trust agent-config approve cancelled\n');
+      return EXIT_UNSATISFIED;
+    }
+    const seq = await appendTrustRecord(layout, repoId, ctx, {
+      v: 1,
+      subject: selected.subject,
+      decision: 'approved',
+      at: new Date().toISOString(),
+      via: 'tty-prompt',
+    });
+    process.stdout.write(
+      `trusted: agent-config ${label} ${selected.subject.digest} seq=${seq}\n`,
+    );
+    return EXIT_OK;
+  }
+  const seq = await appendTrustRecord(layout, repoId, ctx, {
+    v: 1,
+    subject: selected.subject,
+    decision: 'revoked',
+    at: new Date().toISOString(),
+    via: 'cli-flag',
+  });
+  process.stdout.write(`revoked: agent-config ${label} seq=${seq}\n`);
   return EXIT_OK;
 }
 
@@ -572,9 +720,37 @@ async function trustCommand(action: 'list' | 'approve' | 'revoke'): Promise<numb
       const subject =
         entry.record.subject.kind === 'check-set'
           ? `check-set ${entry.record.subject.repoId} ${entry.record.subject.digest}`
-          : entry.record.subject.kind;
+          : entry.record.subject.kind === 'agent-config'
+            ? `agent-config ${entry.record.subject.agent}:${entry.record.subject.path} ${entry.record.subject.digest}`
+            : `${entry.record.subject.kind} ${entry.record.subject.id} ${entry.record.subject.digest}`;
       process.stdout.write(
         `seq=${entry.seq} ${entry.record.decision} ${subject} at=${entry.record.at} via=${entry.record.via}\n`,
+      );
+    }
+    try {
+      const entries = readGuardTrustEntries(layout, repoId);
+      const subjects = collectAgentConfigSubjects({
+        repoDir: repoRoot,
+        homeDir: process.env.HOME ?? os.homedir(),
+        ...(process.env.XDG_CONFIG_HOME !== undefined
+          ? { configHome: process.env.XDG_CONFIG_HOME }
+          : {}),
+        env: process.env,
+      });
+      for (const entry of subjects) {
+        const decision = decideTrustSubject(entries, entry.subject);
+        const state =
+          decision.state === 'trusted'
+            ? `trusted recordSeq=${decision.recordSeq}`
+            : `untrusted reason=${decision.reason}${decision.previous !== undefined ? ` previous=${decision.previous}` : ''}`;
+        process.stdout.write(
+          `agent-config ${entry.label}: digest=${entry.subject.digest} state=${state}\n`,
+        );
+      }
+    } catch (error) {
+      throw new CliError(
+        error instanceof Error ? error.message : String(error),
+        EXIT_INTERNAL,
       );
     }
     return EXIT_OK;
@@ -695,6 +871,41 @@ function fixtureSanitizeCommand(inputPath: string, outputPath?: string): number 
   }
 }
 
+/** `agentkit policy test [file]` (spec §10, §14; M4 D7): evaluate rules. */
+function policyTestCommand(file?: string): number {
+  const { layout, repoId } = resolveRepo();
+  const repoRoot = process.cwd();
+  let parsed;
+  try {
+    if (file !== undefined) {
+      parsed = parsePolicyEventLines(readFileSync(file, 'utf8'));
+    } else {
+      parsed = readRecordedPolicyEvents(layout, repoId);
+    }
+  } catch (error) {
+    throw new CliError(
+      `cannot read policy events: ${error instanceof Error ? error.message : String(error)}`,
+      EXIT_INTERNAL,
+    );
+  }
+  let config;
+  try {
+    config = loadConfig(repoRoot);
+  } catch {
+    config = undefined;
+  }
+  const rows = evaluateRecordedEvents(parsed.events, {
+    repoDir: repoRoot,
+    stateRoot: layout.stateRoot,
+    profile: config?.profile ?? 'default',
+    ...(config !== undefined ? { protectedPaths: config.protectedPaths } : {}),
+  });
+  for (const line of formatPolicyRows(rows, parsed.invalid)) {
+    process.stdout.write(`${line}\n`);
+  }
+  return EXIT_OK;
+}
+
 const program = new Command();
 program
   .name('agentkit')
@@ -801,6 +1012,31 @@ trust
     process.exitCode = await trustCommand('revoke');
   });
 
+const trustAgentConfig = trust
+  .command('agent-config')
+  .description('agent/hook configuration trust subjects (spec §10.1, M4 D4)');
+
+trustAgentConfig
+  .command('list')
+  .description('list agent-config subjects with digest and trust state')
+  .action(async () => {
+    process.exitCode = await trustAgentConfigCommand('list', undefined);
+  });
+
+trustAgentConfig
+  .command('approve <label>')
+  .description('approve an agent-config subject digest (requires a TTY)')
+  .action(async (label: string) => {
+    process.exitCode = await trustAgentConfigCommand('approve', label);
+  });
+
+trustAgentConfig
+  .command('revoke <label>')
+  .description('revoke an agent-config subject approval')
+  .action(async (label: string) => {
+    process.exitCode = await trustAgentConfigCommand('revoke', label);
+  });
+
 const fixture = program.command('fixture').description('recording fixtures (spec §13.5)');
 
 fixture
@@ -836,11 +1072,21 @@ program
 
 program
   .command('doctor')
-  .description('report installation, truthful block status, store health and flags (no --live in M3)')
-  .option('--live', 'run the live canary (requires consent; not available in M3)')
-  .option('--print-anchor', 'print the trust/log anchor')
-  .action(async (options: { live?: boolean; printAnchor?: boolean }) => {
+  .description('report installation, truthful block status, store health and flags')
+  .option('--live', 'run the live canary (prints the plan unless --yes is also given)')
+  .option('--yes', 'consent to running the live canary agent (may consume usage)')
+  .option('--print-anchor', 'print the ledger head anchor for external recording')
+  .action(async (options: { live?: boolean; yes?: boolean; printAnchor?: boolean }) => {
     process.exitCode = await doctorCommand(options);
+  });
+
+const policy = program.command('policy').description('Guard policy evaluation');
+
+policy
+  .command('test [file]')
+  .description('evaluate recorded normalized events (or a JSONL file) against current rules')
+  .action((file?: string) => {
+    process.exitCode = policyTestCommand(file);
   });
 
 const bench = program.command('bench').description('non-gating benchmarks (E1)');

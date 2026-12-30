@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import {
   findingSchema,
+  needsApprovalSchema,
   type Decision,
+  type NeedsApproval,
   type NormalizedEvent,
 } from '../schema/events.js';
 import type {
@@ -46,6 +48,7 @@ export interface Contribution extends MergeContribution {
   label?: 'UNVERIFIED' | 'UNRESOLVED';
   evidence?: CheckEvidence[];
   gate?: GateResult;
+  needsApproval?: NeedsApproval[];
 }
 
 export interface EffectivePolicy {
@@ -71,6 +74,7 @@ export interface ModuleEnv {
   signal: AbortSignal;
   now: () => Date;
   event: NormalizedEvent;
+  guardContext?: unknown;
 }
 
 export interface HookModule {
@@ -99,6 +103,8 @@ export interface PipelineOptions {
   parseFailure?: { reason: 'unsupported' | 'malformed'; cause?: 'unparseable' | 'size-cap' };
   label?: 'UNVERIFIED' | 'UNRESOLVED';
   policy?: Partial<EffectivePolicy>;
+  /** M4: in-memory guard inputs (raw command etc.), never logged. */
+  guardContext?: unknown;
   trust?: TrustDecision;
   repo?: Partial<ModuleRepoContext>;
   store?: unknown;
@@ -159,6 +165,7 @@ const contributionSchema = z.strictObject({
   label: z.enum(['UNVERIFIED', 'UNRESOLVED']).optional(),
   gate: z.unknown().optional(),
   evidence: z.array(z.unknown()).optional(),
+  needsApproval: z.array(needsApprovalSchema).optional(),
 });
 
 function validateContribution(value: unknown): Contribution | undefined {
@@ -315,9 +322,11 @@ export async function runPipeline(options: PipelineOptions): Promise<PipelineRes
     signal: abort.signal,
     now,
     event,
+    ...(options.guardContext !== undefined ? { guardContext: options.guardContext } : {}),
   };
 
   const contributions: MergeContribution[] = [];
+  const approvals: NeedsApproval[] = [];
   const fragments: ReportFragment[] = [];
   const excerpts: string[] = [];
   const labels = new Set<'UNVERIFIED' | 'UNRESOLVED'>();
@@ -334,6 +343,7 @@ export async function runPipeline(options: PipelineOptions): Promise<PipelineRes
     if (contribution.report !== undefined) fragments.push(...contribution.report);
     if (contribution.excerpts !== undefined) excerpts.push(...contribution.excerpts);
     if (contribution.label !== undefined) labels.add(contribution.label);
+    if (contribution.needsApproval !== undefined) approvals.push(...contribution.needsApproval);
   };
   let guardState: Decision['guard'] = 'degraded';
   let degradedCause: Decision['degradedCause'];
@@ -427,6 +437,7 @@ export async function runPipeline(options: PipelineOptions): Promise<PipelineRes
     ...(degradedCause !== undefined ? { degradedCause } : {}),
     degradations,
     flags: merged.flags,
+    ...(approvals.length > 0 ? { needsApproval: approvals } : {}),
   };
   // Keep the degraded flag whenever the Guard did not evaluate.
   if (guardState === 'degraded') decision = addFlags(decision, ['guard-degraded']);

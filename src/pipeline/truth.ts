@@ -1,17 +1,12 @@
+import type { BlockStatus, EnforcementTruth } from '../schema/truth.js';
+
 /**
  * Configured-vs-verified block truth (spec §10.3, §12.6, §15.2 "Failure,
- * fallback and planning"). `verified` requires a live canary; until then M3
+ * fallback and planning"). `verified` requires a live canary; until then
  * reports `configured-only`/`unknown`. A version change makes it `stale`.
  */
 
-export type EnforcementTruth = 'verified' | 'configured-only' | 'stale' | 'unknown';
-
-export interface BlockStatus {
-  exitCode: number | null;
-  truth: EnforcementTruth;
-  verifiedAgentVersion?: string;
-  verifiedAt?: string;
-}
+export type { BlockStatus, EnforcementTruth };
 
 export interface TruthInput {
   /** Whether the agent/hook config was found installed/configured. */
@@ -65,6 +60,10 @@ export function formatTruthTable(rows: readonly TruthRow[], line: (text: string)
       parts.push(`verifiedAgentVersion=${row.status.verifiedAgentVersion}`);
     }
     if (row.status.verifiedAt !== undefined) parts.push(`verifiedAt=${row.status.verifiedAt}`);
+    if (row.status.commandRan !== undefined) {
+      parts.push(`commandRan=${row.status.commandRan ? 'yes' : 'no'}`);
+    }
+    if (row.status.reason !== undefined) parts.push(`reason=${row.status.reason}`);
     line(parts.join(' '));
   }
 }
