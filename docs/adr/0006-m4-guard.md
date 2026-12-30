@@ -184,3 +184,24 @@ None. M4 adds no dependencies; only the M3-approved exact devDependency
   §7.2 erratum), M4-04 (v2.7.0 pre-tool canary verified; v2.6.6 remains the
   only recorder-observed version for edit/completion capabilities), M3-03
   (separate M3 maintainer acceptance).
+
+### Follow-up hardening (pre-acceptance)
+
+- `src/store/git.ts` `cat-file blob <oid>` now validates the oid as exactly 40
+  or 64 lowercase hex characters **before spawning**, rejecting leading `-`,
+  whitespace/NUL, `--batch`/`--batch-check`/`--filters`/`--textconv`/`-p`/`-t`,
+  extra arguments and non-blob forms. Tests in `test/store/git.test.ts` cover
+  pre-spawn rejection (fake `git` sentinel), tree/commit/tag oids refused, and
+  clean-filter/textconv sentinels never executed by `cat-file`.
+- `test/integration/m4-u4.test.ts` now recursively greps the entire state
+  store after the U4 plugin/hook run for the secret test body and added lines,
+  proving shortcut detection never persists contents in logs, evidence,
+  reports, cache, blobs, trust or flags.
+- `docs/SPEC_ERRATA.md` consolidates all proposed spec errata (M1-05, M1-06,
+  M1-08, M1-10, M4-01, M4-04/M3-01) with exact section, current text and
+  replacement text; `PROJECT_SPEC.md` stays untouched.
+- Hardening mutations H1–H7 (unparseable allow, size-cap removal, pre-tool
+  crash allow, plugin gate fail-open, missing ask degradation, shortcut store
+  leak, swapped/collapsed provenance labels in report + doctor) were each
+  applied in isolation and restored; 7/7 caught. Combined with M1–M12: 19/19
+  planned/run/caught.

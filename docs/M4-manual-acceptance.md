@@ -11,11 +11,12 @@ real repositories.
 ```sh
 pnpm install --frozen-lockfile
 pnpm typecheck && pnpm lint && pnpm depcheck && pnpm test && pnpm build
-# expected: 76 test files / 576 tests passed; all commands exit 0
+# expected: 76 test files / 580 tests passed; all commands exit 0
 ```
 
-Mutations (required, run in isolated copies and restored): 12/12 caught — see
-the table in `docs/progress/M4.md`.
+Mutations (required, run in isolated copies and restored): **19/19 caught**
+(12 original M1–M12 + 7 follow-up H1–H7) — see the planned/run/caught table in
+`docs/progress/M4.md`.
 
 ## 1. U4 — weakened test flagged from the diff
 
@@ -28,7 +29,9 @@ bootstrap → hook path: adding `it.skip`, removing an assertion, and adding
 Manual equivalent in a scratch repo with `.agentkit/config.yml`: make a
 passing test, create/approve a check set, add `it.skip` or remove an assertion
 at `turn.end`/`commit.pre`, then inspect the decision record; findings are
-`warn` by default and excerpts never include file contents.
+`warn` by default and a recursive grep of the entire state store confirms no
+file contents or added lines appear in logs, evidence, reports or any other
+record.
 
 ## 2. U5 — dangerous operations and secret reads
 
@@ -110,9 +113,13 @@ capability confidence remain separate (`M3-03` in `docs/UNRESOLVED.md`).
 
 - Six-command Linux gate green (`docs/agent/VALIDATION.md`, 2026-12-30).
 - Matrix: every row `done`, no `MISSING`.
-- Mutations: 12/12 caught.
+- Mutations: 19/19 caught (12 original + 7 follow-up).
+- Cat-file hardening: oid must be 40/64 lowercase hex before spawn; options
+  and non-blob/tree/commit/tag oids refused; clean-filter/textconv sentinels
+  never run (`test/store/git.test.ts`).
+- Proposed spec errata consolidated in `docs/SPEC_ERRATA.md`; spec untouched.
 - Open items: `docs/UNRESOLVED.md` M4-01 (proposed §7.2 erratum, additive
   whitelist already implemented), M4-04 (v2.7.0 pre-tool canary verified;
-  edit/completion capabilities remain observed only on 2.6.6), M3-03
+  edit/completion capabilities remain observed only on 2.6.6; E6), M3-03
   (maintainer M3 manual acceptance still separate).
 - No merge, tag, or push to `main` performed by the M4 report.

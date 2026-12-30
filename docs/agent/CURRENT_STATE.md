@@ -8,10 +8,12 @@ Last updated: 2026-12-30
 - **Base:** `main` @ `10fe3f4` (tag `m3`); tags: `m0`, `m1`, `m2`, `m3`,
   `spec-v1.3`
 - **M4 commits on branch:** `504fc21` (Guard v1 implementation), `a1ea238`
-  (M4 tests), `45d5342` (M4 docs/manual acceptance/SSOT), plus this final
-  metadata commit on top.
-- **Working tree:** clean after the final M4 metadata commit (only intended M4
-  branch commits; nothing merged/tagged/pushed to `main`).
+  (M4 tests), `45d5342` (M4 docs/manual acceptance/SSOT), `4ea56ef` (final
+  M4 hashes), `1afe425` (pre-acceptance hardening code/tests), plus the
+  follow-up docs commit(s) on top.
+- **Working tree:** clean after the final follow-up commit; branch
+  `m4-guard` pushed to `origin/m4-guard`; nothing merged/tagged/pushed to
+  `main`.
 
 ## Milestone State
 
@@ -21,7 +23,7 @@ Last updated: 2026-12-30
 | M1 Store | Complete (tag `m1`) | `docs/progress/M1.md`, `docs/adr/0002` |
 | M2 Verification engine | Complete (tag `m2`) | `docs/progress/M2.md`, `docs/adr/0004` |
 | M3 Hook path + OpenCode adapter | Complete (tag `m3` @ `10fe3f4`) | `docs/progress/M3.md`, ADR-0005; matrix all `done` |
-| M4 Guard v1 | Implementation/tests/docs complete on `m4-guard`; final M4 report ready; not merged/tagged/pushed | `docs/progress/M4.md`, `docs/adr/0006-m4-guard.md`, `docs/progress/M4-test-matrix.md`, `docs/M4-manual-acceptance.md` |
+| M4 Guard v1 | Implementation, tests, hardening and docs complete on `m4-guard`; final M4 report ready; not merged/tagged | `docs/progress/M4.md`, `docs/adr/0006-m4-guard.md`, `docs/progress/M4-test-matrix.md`, `docs/M4-manual-acceptance.md`, `docs/SPEC_ERRATA.md` |
 
 ## M4 Implementation Summary
 
@@ -48,36 +50,47 @@ Last updated: 2026-12-30
 - Doctor/truth: four provenance labels, configured-vs-verified rows per
   agent/event class, stale after version change, agent-config drift lines/
   flags, `--print-anchor` from ledger head.
-- Hardened Git helper adds only `cat-file blob <oid>` (erratum M4-01);
-  filters/textconv/non-blob refused.
+- Hardened Git helper adds only `cat-file blob <oid>`: oid validated as
+  exactly 40 or 64 lowercase hex before spawning; leading `-`, whitespace/NUL,
+  `--batch`/`--batch-check`/`--filters`/`--textconv`/`-p`/`-t`, extra args,
+  non-blob commands and tree/commit/tag oids refused; clean-filter/textconv
+  sentinels never run via `cat-file`.
+- Follow-up hardening: whole-store recursive grep in U4 proves shortcut
+  detection never stores file contents or added lines in logs, evidence,
+  reports or any state record. `docs/SPEC_ERRATA.md` consolidates all
+  proposed spec errata (M1-05, M1-06, M1-08, M1-10, M4-01, M4-04/M3-01) with
+  exact section/current/replacement text; `PROJECT_SPEC.md` untouched.
 - Additive schema fields per M4-02 (`Strength.configured`,
   `EventSupport.verified`, `AgentEnv.blockStatus`, `Decision.needsApproval`,
   `BlockStatus.commandRan`/`reason`).
 
 ## Verification Snapshot
 
-See `docs/agent/VALIDATION.md` (2026-12-30 M4 entry). Observed on `m4-guard`
-at `a1ea238` (docs-only changes after the gate):
-`pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`,
-`pnpm depcheck`, `pnpm test` (76 files / 576 tests passed), `pnpm build` — all
-green. Required mutations: 12/12 caught. Bench (non-gating, n=10):
-bootstrap fallback p50 35.88 ms, full pipeline p50 145.60 ms.
+See `docs/agent/VALIDATION.md` (2026-12-30 entries, including pre-acceptance
+hardening). Observed on `m4-guard` at `1afe425` (docs-only changes after the
+gate): `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`,
+`pnpm depcheck`, `pnpm test` (76 files / 580 tests passed), `pnpm build` — all
+green. Mutations: 19 planned / 19 run / 19 caught (12 previous M1–M12 + 7
+follow-up H1–H7). Bench (non-gating, n=10): bootstrap fallback p50 35.88 ms,
+full pipeline p50 145.60 ms.
 
 ## Constraints / Active Deferred Items
 
 - `PROJECT_SPEC.md` and `MASTER_IMPLEMENTATION_PROMPT.md` remain frozen and
   were never edited.
-- No merge/tag/push to `main`; M4 changes remain on `m4-guard` pending user
-  instruction (final report lists merge commands).
-- Open items: `docs/UNRESOLVED.md` M4-01 (proposed §7.2 erratum), M4-04
-  (pre-tool verified on v2.7.0; edit/completion capabilities remain observed
-  only on v2.6.6), M3-03 (separate M3 maintainer manual acceptance).
+- No merge/tag/push to `main`; `m4-guard` is pushed to `origin/m4-guard`
+  pending user merge instruction (final report lists merge commands).
+- Open items: `docs/UNRESOLVED.md` M4-01 (proposed §7.2 erratum, E5 in
+  `docs/SPEC_ERRATA.md`), M4-04 (pre-tool verified on v2.7.0; edit/completion
+  capabilities remain observed only on v2.6.6, E6), M1-10 (open proposed
+  `stagedMatchesWorktree` path-list erratum, E4), M3-03 (separate M3
+  maintainer manual acceptance).
 - Tests remain isolated to temp HOME/XDG/state/repos; no new dependencies.
 
 ## Next Action
 
-1. User review of the M4 report and `m4-guard` commits.
+1. User review of the M4 report, hardening mutations and `m4-guard` commits.
 2. If explicitly requested, merge `m4-guard` into `main` (no merge/tag/push
-   performed by this session).
-3. Maintainer may perform M3 manual acceptance on v2.7.0 (M3-03) and apply
-   the M4-01 spec erratum if accepted.
+   to `main` performed).
+3. Maintainer may apply proposed errata in `docs/SPEC_ERRATA.md` and perform
+   M3 manual acceptance on v2.7.0 (M3-03).

@@ -3,7 +3,7 @@
 Human-readable history for agents and maintainers. Detailed phase evidence is
 in `docs/progress/M*.md`, test matrices, ADRs, and Git history.
 
-## Unreleased (branch `m4-guard`, commits `504fc21`, `a1ea238`, `45d5342` + metadata commit)
+## Unreleased (branch `m4-guard`, commits `504fc21`, `a1ea238`, `45d5342`, `4ea56ef`, `1afe425` + follow-up docs commit)
 
 ### M4 Guard v1
 
@@ -26,6 +26,16 @@ in `docs/progress/M*.md`, test matrices, ADRs, and Git history.
   caught; 76 files / 576 tests passed. Real canary verified on OpenCode
   v2.7.0. See `docs/progress/M4.md`, `docs/adr/0006-m4-guard.md`,
   `docs/M4-manual-acceptance.md`.
+- Pre-acceptance hardening (`1afe425`): `cat-file blob <oid>` validates oid
+  as exactly 40 or 64 lowercase hex before spawning, refuses leading `-`,
+  whitespace/NUL, `--batch`/`--batch-check`/`--filters`/`--textconv`/`-p`/`-t`,
+  extra args, non-blob forms and tree/commit/tag oids; clean-filter/textconv
+  sentinels never run. Whole-state-store grep in U4 proves shortcut detection
+  never stores file contents or added lines in logs, evidence, reports or any
+  other record. Added `docs/SPEC_ERRATA.md` (E1–E6) consolidating proposed
+  spec errata with exact section/current/replacement text; frozen spec
+  untouched. Follow-up mutations H1–H7 7/7 caught; combined 19/19;
+  76 files / 580 tests passed.
 
 ## Unreleased (working tree on `m3-hook`, uncommitted)
 

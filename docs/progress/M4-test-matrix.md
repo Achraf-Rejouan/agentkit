@@ -31,13 +31,13 @@ from the spec text first, phase by phase.
 | M4-LBL-6 | `policy test` evaluates recorded normalized events against current rules | `test/cli/policy-test.test.ts › reads recorded event log records from the store` + `› reads a JSONL file of normalized events and counts invalid lines` | done |
 | M4-LBL-7 | Live canary harness consent plan, marker/denial success, ran-command failure, recording | `test/modules/guard/live-canary.test.ts › marker absent AND denial text verifies and records BlockStatus verified` + `› marker present means the denied command ran: configured-only, commandRan, prominently reported` + `test/cli/doctor-live.test.ts` | done |
 | M4-LBL-8 | OpenCode plugin pre-tool deny throws short reason; launch failure closed; reinstall diff shows subscription | `test/adapters/opencode-plugin.test.ts › execute.before denies with thrown Error(short reason), allows on allow, fails closed on launch failure/timeout/malformed (M4-LBL-8)` + `test/adapters/install.test.ts › reinstall diff preview shows the new pre-tool subscription when upgrading an old plugin` | done |
-| M4-LBL-9 | Git helper `cat-file blob` whitelist; filters/textconv never run; non-blob refused | `test/store/git.test.ts › cat-file blob allowed; only blob type; filters/textconv sentinel never run` | done |
+| M4-LBL-9 | Git helper `cat-file blob` whitelist; oid validated 40/64 lowercase hex before spawning; options/batch/filters/textconv/-p/-t refused; tree/commit/tag oids refused; filters/textconv sentinels never run | `test/store/git.test.ts › validates oid as exactly 40 or 64 lowercase hex before spawning` + `› refuses --batch/--filters/--textconv/-p/-t and non-blob forms before spawning` + `› cat-file blob allowed; only blob type; filters/textconv sentinel never run` + `› refuses tree, commit and tag oids passed to cat-file blob` + `› a configured clean filter or textconv that writes a sentinel never runs via cat-file` | done |
 
 ## MASTER §4 M4 + use cases
 
 | ID | Requirement | Planned test(s) | Status |
 |---|---|---|---|
-| M4-U4 | U4: weakened test (`it.skip`, removed assertion, `|| true`) flagged from diff | `test/integration/m4-u4.test.ts › flags added skip, removed assertion and || true, stores no file contents` | done |
+| M4-U4 | U4: weakened test (`it.skip`, removed assertion, `|| true`) flagged from diff; no file contents/added lines anywhere in the store | `test/integration/m4-u4.test.ts › flags added skip, removed assertion and || true, stores no file contents` (recursive whole-store grep + records; `test/modules/guard/shortcuts.test.ts` findings contain no contents/added lines) | done |
 | M4-U5 | U5: forbidden operations (recursive delete, force-push, hook/config edit, secret read) denied or sent to approval | `test/integration/m4-u5.test.ts › denies recursive delete/config edit/force-push and asks secret read through plugin pre-tool` | done |
 | M4-U6 | U6: doctor after upgrade reports hooks present, firing (canary), configured-vs-verified, config drift | `test/integration/m4-u6.test.ts › reports installed hooks, verified canary, stale after upgrade, drift, then re-verified` | done |
 | M4-R-1 | Rule engine with bounded matchers; no user regex; linear-time anchored patterns | `test/modules/guard/corpus.test.ts › does not treat configured paths or inputs as regular expressions` + `› linear-time built-in shortcut patterns and glob matcher handle large inputs` | done |
@@ -49,5 +49,20 @@ from the spec text first, phase by phase.
 | M4-R-7 | D6 `doctor --live --yes` canary and BlockStatus | `test/modules/guard/live-canary.test.ts` + `test/cli/doctor-live.test.ts` | done |
 | M4-R-8 | D7 doctor provenance table + `policy test` | `test/cli/doctor.test.ts` + `test/cli/policy-test.test.ts` | done |
 | M4-R-9 | §10.2 `needs-approval` descriptor; CLI TTY approval | `test/cli/trust-agent-config.test.ts` + `test/modules/guard/decision.test.ts › needsApproval descriptor is schema-valid and never carries file contents` | done |
+
+## Follow-up hardening mutations (planned/run/caught)
+
+| ID | Hardening invariant (mutation) | Named test(s) that must fail | Planned | Run | Caught |
+|---|---|---|---|---|---|
+| H1 | Unparseable shell text treated as normal risk instead of deny | `rules.test.ts › denies unparseable and oversized commands` | yes | yes | yes |
+| H2 | 64 KB command size cap removed | `corpus.test.ts › fast-path denies >64KB without parsing` | yes | yes | yes |
+| H3 | Guard crash on shell tool at pre-tool allows instead of denying | `failure.test.ts › stub guard crash/timeout/garbage: Read allowed degraded, shell denied; invalid output never evaluated/salvaged › crash` | yes | yes | yes |
+| H4 | Generated plugin fails open on bootstrap launch failure for gate class | `opencode-plugin.test.ts › execute.before denies ... fails closed on launch failure/timeout/malformed (M4-LBL-8)` | yes | yes | yes |
+| H5 | Ask degradation not recorded in `Decision.degradations` | `decision.test.ts › sensitive read ask degrades to deny with recorded degradation and needsApproval` | yes | yes | yes |
+| H6 | Shortcut detection stores file contents/added lines in log/report/evidence record | `m4-u4.test.ts › flags added skip, removed assertion and || true, stores no file contents` (whole-store grep) | yes | yes | yes |
+| H7 | Four provenance labels swapped/collapsed in report and doctor | `report.test.ts › exact labels` + `doctor.test.ts › labels and degraded logging` | yes | yes | yes |
+
+Previously planned/run/caught: M1–M12 in `docs/progress/M4.md` (12/12 caught).
+Total mutation table: 12 previous + 7 follow-up = 19 planned, 19 run, 19 caught.
 
 **MISSING: none** (verified at end of M4).

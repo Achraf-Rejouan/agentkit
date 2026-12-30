@@ -6,8 +6,9 @@ tamper-evident local record. The design is **tool-agnostic**; agent-specific
 behavior lives behind adapters. There is no server, daemon, or cloud service.
 
 This file describes the stable architecture. Requirements live in
-`PROJECT_SPEC.md` (never edited by agents), decisions live in `docs/adr/`
-(with index in `docs/agent/DECISIONS.md`), and current work lives in
+`PROJECT_SPEC.md` (never edited by agents), proposed errata are consolidated in
+`docs/SPEC_ERRATA.md`, decisions live in `docs/adr/` (with index in
+`docs/agent/DECISIONS.md`), and current work lives in
 `docs/agent/CURRENT_STATE.md` and `docs/agent/TASKS.md`.
 
 ## Layers and Dependency Boundaries

@@ -28,7 +28,9 @@ dependency-free CJS bootstrap with static fallback; `init --agent opencode`
 ADR-0006 D1–D7 summarize M4 Guard decisions: bounded exact/glob/shell parser
 (no user regex, >64 KB deny); protected paths/dangerous commands/sensitive
 reads with default/strict profiles and degraded ask records; hardened Git
-helper adds only `cat-file blob <oid>`; agent-config tamper subjects;
+helper adds only `cat-file blob <oid>` (oid exactly 40 or 64 lowercase hex,
+validated before spawn; no options/filters/textconv; blob only); agent-config
+tamper subjects;
 diff shortcut warnings without contents; OpenCode pre-tool `execute.before`
 throwing short deny errors; planner/doctor `configured` vs `verified`
 BlockStatus and version staleness; isolated consented live canary;
@@ -63,11 +65,16 @@ See `docs/UNRESOLVED.md` for full text:
 - `M3-02` closed in M4: `doctor --live` / `--print-anchor` implemented.
 - `M3-03` manual real-OpenCode M3 acceptance pending (separate from M4).
 - `M4-01` proposed §7.2 erratum: `cat-file blob <oid>` whitelist (implemented
-  and tested; frozen spec not edited).
+  and tested with pre-spawn 40/64 lowercase-hex oid validation, option/filter/
+  textconv/tree/commit/tag refusal; frozen spec not edited; consolidated as E5
+  in `docs/SPEC_ERRATA.md`).
 - `M4-02` closed: additive schema fields documented/implemented.
 - `M4-03` closed/observed: real canary verified OpenCode v2.7.0.
 - `M4-04` v2.7.0 pre-tool verified; edit/completion observations remain
-  v2.6.6-only until M3 manual acceptance is repeated on v2.7.0.
+  v2.6.6-only until M3 manual acceptance is repeated on v2.7.0; proposed
+  OpenCode-first wording updates are E6 in `docs/SPEC_ERRATA.md`.
+- `M1-10` proposed §7.4 `stagedMatchesWorktree` path-list carrier remains open
+  (E4 in `docs/SPEC_ERRATA.md`); M1-05/M1-06/M1-08 are applied errata (E1–E3).
 
 ## Adding a Decision
 
