@@ -76,8 +76,8 @@ describe('hook main wiring via `agentkit hook`', () => {
       report: string;
     };
     expect(response.verdict).toBe('warn');
-    expect(response.guard).toBe('degraded');
-    expect(response.report).toContain('degraded: allowed (Guard unavailable)');
+    expect(response.guard).toBe('evaluated');
+    expect(response.report).toContain('evaluated: warn');
     expect(response.report).toContain('verdict=unsatisfied');
     expect(response.report).toContain('status=failed');
     expect(response.report.length).toBeLessThanOrEqual(2000);
@@ -158,7 +158,8 @@ describe('hook main wiring via `agentkit hook`', () => {
     const response = JSON.parse(result.stdout.trim()) as { verdict: string; report: string };
     expect(response.verdict).toBe('deny');
     expect(response.report).toContain('parse-failure');
-    expect(response.report).toContain('degraded: denied (Guard unavailable)');
+    expect(response.report).toContain('evaluated: denied');
+    expect(response.report).toContain('tool-missing');
   }, 60_000);
 
   it('git commit.pre denies untrusted and unsatisfied, allows satisfied', async () => {

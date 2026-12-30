@@ -50,9 +50,19 @@ describe('golden plans per capability fixture; effective never above best availa
     expect(planned.agent).toBe('opencode');
     expect(planned.capsHash).toBe(capsHash(opencode));
 
+    // M4: OpenCode has a pre-tool hook, but without a verified BlockStatus
+    // for the installed version it is honestly planned as `configured`.
     const byId = Object.fromEntries(planned.intents.map((i) => [i.intent, i]));
-    expect(byId.pre).toMatchObject({ effective: 'none', gaps: ['no pre-tool-gate enforcement point for agent opencode'] });
-    expect(byId.pre?.chosen).toBeUndefined();
+    expect(byId.pre).toMatchObject({
+      effective: 'configured',
+      chosen: {
+        kind: 'tool.pre',
+        native: 'tool.execute.before',
+        strength: 'configured',
+        verified: false,
+      },
+      gaps: ['configured only (tool.pre)'],
+    });
     expect(byId.edit).toMatchObject({
       effective: 'feedback',
       chosen: {
@@ -112,6 +122,7 @@ describe('golden plans per capability fixture; effective never above best availa
         sync: true,
         failMode: 'closed',
         confidence: 'observed',
+        verified: true,
       },
       {
         kind: 'tool.post',
@@ -211,7 +222,9 @@ describe('golden plans per capability fixture; effective never above best availa
     // A capability effect change also invalidates the hash/plan.
     const changed = {
       ...observed,
-      events: observed.events.map((e, i) => (i === 0 ? { ...e, effects: ['block' as const] } : e)),
+      events: observed.events.map((e) =>
+        e.kind === 'tool.post' ? { ...e, effects: ['feedback-retry' as const] } : e,
+      ),
     };
     expect(capsHash(changed)).not.toBe(capsHash(observed));
     expect(plan(INTS, changed).capsHash).not.toBe(plan(INTS, observed).capsHash);
@@ -219,5 +232,66 @@ describe('golden plans per capability fixture; effective never above best availa
     // Planner failure helper: effective none + gap.
     const failed = failedPlan([{ id: 'edit', kind: 'edit-feedback' }], 'opencode');
     expect(failed.intents[0]).toMatchObject({ effective: 'none', gaps: ['planner failure'] });
+  });
+  it('opencode pre-tool configured until BlockStatus verified; verified block status yields blocking', async () => {
+    const unverified = await opencodeCapabilities({
+      homeDir: '/home/test',
+      repoDir: '/repo',
+      env: {},
+      platform: 'linux',
+      agentVersion: '2.6.6',
+      blockStatus: {
+        exitCode: 2,
+        truth: 'configured-only',
+        verifiedAgentVersion: '2.6.6',
+      },
+    });
+    expect(unverified.events.find((e) => e.kind === 'tool.pre')?.verified).not.toBe(true);
+    expect(plan(INTS, unverified).intents.find((i) => i.intent === 'pre')).toMatchObject({
+      effective: 'configured',
+      gaps: ['configured only (tool.pre)'],
+    });
+
+    const verified = await opencodeCapabilities({
+      homeDir: '/home/test',
+      repoDir: '/repo',
+      env: {},
+      platform: 'linux',
+      agentVersion: '2.6.6',
+      blockStatus: {
+        exitCode: 2,
+        truth: 'verified',
+        verifiedAgentVersion: '2.6.6',
+        verifiedAt: '2026-12-29T00:00:00.000Z',
+      },
+    });
+    expect(verified.events.find((e) => e.kind === 'tool.pre')?.verified).toBe(true);
+    expect(capsHash(verified)).not.toBe(capsHash(unverified));
+    expect(plan(INTS, verified).intents.find((i) => i.intent === 'pre')).toMatchObject({
+      effective: 'blocking',
+      chosen: {
+        kind: 'tool.pre',
+        native: 'tool.execute.before',
+        strength: 'blocking',
+        verified: true,
+      },
+      gaps: [],
+    });
+
+    // A verified status for a different agent version does not count.
+    const stale = await opencodeCapabilities({
+      homeDir: '/home/test',
+      repoDir: '/repo',
+      env: {},
+      platform: 'linux',
+      agentVersion: '2.7.0',
+      blockStatus: {
+        exitCode: 2,
+        truth: 'verified',
+        verifiedAgentVersion: '2.6.6',
+      },
+    });
+    expect(stale.events.find((e) => e.kind === 'tool.pre')?.verified).not.toBe(true);
+    expect(plan(INTS, stale).intents.find((i) => i.intent === 'pre')?.effective).toBe('configured');
   });
 });

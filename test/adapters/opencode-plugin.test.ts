@@ -234,9 +234,9 @@ describe('generated OpenCode plugin (M3-AD-5/6/17/18)', () => {
     const repoDir = makeTempDir('plugin-repo-');
     const { harness, cleanup } = setupPlugin(plugin, { directory: repoDir });
     try {
-      // Only execute.after is subscribed in M3 (Guard arrives in M4).
-      expect([...harness.tools.keys()]).toEqual(['execute.after']);
-      expect(harness.tools.has('execute.before')).toBe(false);
+      // M4 subscribes pre-tool plus the existing post-tool feedback hook.
+      expect([...harness.tools.keys()]).toEqual(['execute.before', 'execute.after']);
+      expect(harness.tools.has('execute.before')).toBe(true);
       expect(harness.sessionHooks.has('experimental.idle')).toBe(true);
       expect(harness.subscribeCalls).toBe(1);
 
@@ -520,4 +520,120 @@ describe('generated OpenCode plugin (M3-AD-5/6/17/18)', () => {
     }
     await waitFor(() => aborted);
   });
+
+  it('execute.before denies with thrown Error(short reason), allows on allow, fails closed on launch failure/timeout/malformed (M4-LBL-8)', async () => {
+    const fake = makeFakeBootstrap({
+      decisions: [
+        {
+          verdict: 'deny',
+          guard: 'evaluated',
+          report:
+            'evaluated: denied\nfinding protected-path-write: protected path .claude/settings.json cannot be modified by agent\nsecond line that is not part of the reason',
+        },
+        { verdict: 'allow', guard: 'evaluated' },
+      ],
+    });
+    const { plugin } = await loadPlugin({ bootstrapPath: fake.bootstrapPath });
+    const { harness, cleanup } = setupPlugin(plugin);
+    try {
+      const before = harness.tools.get('execute.before')!;
+      expect(before).toBeDefined();
+      const denyEvent: HookEvent = {
+        tool: 'bash',
+        sessionID: 'ses_gate',
+        id: 'call_gate_1',
+        input: { command: 'echo x > .claude/settings.json' },
+      };
+      let thrown: unknown;
+      try {
+        await before(denyEvent);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(Error);
+      const message = (thrown as Error).message;
+      expect(message.startsWith('agentkit: denied: ')).toBe(true);
+      expect(message).toContain('protected-path-write');
+      expect(message.length).toBeLessThanOrEqual(220);
+      const calls = fake.readCalls();
+      expect(calls[0]?.argv).toEqual(['--agent', 'opencode', '--event', 'tool.execute.before']);
+      expect(calls[0]?.input).toMatchObject({
+        tool: 'bash',
+        input: { command: 'echo x > .claude/settings.json' },
+      });
+
+      const allowEvent: HookEvent = {
+        tool: 'bash',
+        sessionID: 'ses_gate',
+        id: 'call_gate_2',
+        input: { command: 'git status' },
+      };
+      await expect(before(allowEvent)).resolves.toBeUndefined();
+      expect(fake.readCalls()).toHaveLength(2);
+    } finally {
+      cleanup();
+    }
+
+    // Launch failure fails closed for pre-tool (throws).
+    const { plugin: brokenPlugin } = await loadPlugin({
+      bootstrapPath: path.join(makeTempDir('plugin-pre-missing-'), 'absent-bootstrap.cjs'),
+      nodePath: process.execPath,
+    });
+    const { harness: brokenHarness, cleanup: brokenCleanup } = setupPlugin(brokenPlugin);
+    try {
+      await expect(
+        brokenHarness.tools.get('execute.before')!({
+          tool: 'bash',
+          sessionID: 'ses_gate',
+          id: 'call_gate_missing',
+          input: { command: 'git status' },
+        }),
+      ).rejects.toThrow('agentkit: guard unavailable (fail-closed)');
+    } finally {
+      brokenCleanup();
+    }
+
+    // Timeout also fails closed for pre-tool.
+    const hung = makeFakeBootstrap({
+      decisions: [{ verdict: 'allow' }],
+      hangMs: 2000,
+    });
+    const { plugin: hungPlugin } = await loadPlugin({
+      bootstrapPath: hung.bootstrapPath,
+      hookTimeoutMs: 100,
+    });
+    const { harness: hungHarness, cleanup: hungCleanup } = setupPlugin(hungPlugin);
+    try {
+      const started = Date.now();
+      await expect(
+        hungHarness.tools.get('execute.before')!({
+          tool: 'bash',
+          sessionID: 'ses_gate',
+          id: 'call_gate_timeout',
+          input: { command: 'git status' },
+        }),
+      ).rejects.toThrow('agentkit: guard unavailable (fail-closed)');
+      expect(Date.now() - started).toBeLessThan(1200);
+    } finally {
+      hungCleanup();
+    }
+
+    // Malformed decision output (no verdict) fails closed too.
+    const malformed = makeFakeBootstrap({ decisions: [{} as never] });
+    const { plugin: malformedPlugin } = await loadPlugin({ bootstrapPath: malformed.bootstrapPath });
+    const { harness: malformedHarness, cleanup: malformedCleanup } = setupPlugin(malformedPlugin);
+    try {
+      await expect(
+        malformedHarness.tools.get('execute.before')!({
+          tool: 'bash',
+          sessionID: 'ses_gate',
+          id: 'call_gate_bad',
+          input: { command: 'git status' },
+        }),
+      ).rejects.toThrow('agentkit: guard unavailable (fail-closed)');
+    } finally {
+      malformedCleanup();
+    }
+  });
+
 });

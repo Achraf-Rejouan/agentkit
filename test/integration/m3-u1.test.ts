@@ -99,7 +99,7 @@ describe('M3-U1 edit feedback through real generated plugin + bootstrap', () => 
           };
           expect(firstResult.output).toContain('edited notes.md');
           expect(firstResult.output).toContain('[agentkit]');
-          expect(firstResult.output).toContain('degraded: allowed (Guard unavailable)');
+          expect(firstResult.output).toContain('evaluated: warn');
           expect(firstResult.output).toContain('finding medium verify [edit-checks-failed]');
           expect(firstResult.output).toContain('verify report');
           expect(firstResult.output).toContain('gate: verdict=unsatisfied');

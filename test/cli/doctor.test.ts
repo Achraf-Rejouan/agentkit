@@ -28,8 +28,8 @@ import { makeTempDir } from '../helpers/harness.js';
  * M3-AD-9/16, M3-FFP-6, M3-R-1 (spec §10.3, §12.6, §15.2 "Adapters";
  * ADR-0005 D9): doctor installation per scope, digest, probe, truth table
  * without a live canary, labels, degraded.log counts, store/log/lock/trust
- * health, and honest "pre-tool enforcement not installed (Guard arrives in
- * M4)".
+ * health, and M4 pre-tool enforcement reported as installed but configured
+ * until verified by the live canary.
  */
 
 const ONLY_PASS = `version: 1
@@ -98,7 +98,7 @@ describe('agentkit doctor (M3-AD-9/16, M3-FFP-6, M3-R-1)', () => {
     const lines = result.stdout.split('\n');
 
     expect(lines).toContain('doctor:');
-    expect(lines).toContain('pre-tool enforcement: not installed (Guard arrives in M4)');
+    expect(lines).toContain('pre-tool enforcement: not installed (plugin missing)');
     expect(lineWith(lines, 'enforcement plan:')).toContain(
       'edit-feedback=feedback',
     );
@@ -198,7 +198,7 @@ describe('agentkit doctor (M3-AD-9/16, M3-FFP-6, M3-R-1)', () => {
     expect(observeRow).toContain('truth=configured-only');
     expect(observeRow).toContain('exitCode=0');
     expect(lineWith(installedLines, 'configured-only:')).toContain(
-      'no verified block signal (live canary arrives in M4)',
+      'no verified block signal (run `agentkit doctor --live --yes`)',
     );
     expect(lineWith(installedLines, 'flags:')).toBe('flags: none');
 
@@ -228,13 +228,18 @@ describe('agentkit doctor (M3-AD-9/16, M3-FFP-6, M3-R-1)', () => {
     expect(lineWith(userLines, 'install opencode scope=project ')).toContain('markers=no');
     expect(lineWith(userLines, 'flags:')).toContain('user-authored-plugin-project');
 
-    // --live / --print-anchor are explicitly reserved without pretending.
-    const flagsCli = runCli(fx, ['doctor', '--live', '--print-anchor'], {
+    // --live without --yes prints the plan and exits 0; --print-anchor still works.
+    const flagsCli = runCli(fx, ['doctor', '--live'], {
       pathPrepend: shimDir,
     });
     expect(flagsCli.status).toBe(0);
-    expect(flagsCli.stdout).toContain('live canary: not run in M3');
-    expect(flagsCli.stdout).toContain('anchor: not printed in M3');
+    expect(flagsCli.stdout).toContain('live canary plan:');
+    expect(flagsCli.stdout).toContain('consent required; re-run with --live --yes');
+    const anchorCli = runCli(fx, ['doctor', '--print-anchor'], {
+      pathPrepend: shimDir,
+    });
+    expect(anchorCli.status).toBe(0);
+    expect(anchorCli.stdout).toMatch(/anchor: ledger head=(?:sha256:[0-9a-f]{64}|none) /);
   }, 60_000);
 
   it('missing plugin / fail-open launch failure reported configured-only and flagged', async () => {
@@ -271,7 +276,7 @@ describe('agentkit doctor (M3-AD-9/16, M3-FFP-6, M3-R-1)', () => {
     expect(flags).toContain('launch-failure-fail-open');
     expect(flags).toContain('agent-not-found');
     expect(lineWith(lines, 'configured-only:')).toContain('plugin not installed');
-    expect(lines).toContain('pre-tool enforcement: not installed (Guard arrives in M4)');
+    expect(lines).toContain('pre-tool enforcement: not installed (plugin missing)');
   });
 
   it('labels and degraded logging', async () => {

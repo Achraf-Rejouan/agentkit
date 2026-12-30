@@ -360,12 +360,12 @@ describe('OpenCode adapter install/uninstall (M3-AD-7/8/13/14/15)', () => {
     expect(content).not.toMatch(/process\.env/);
     expect(content).not.toMatch(/AGENTKIT_[A-Z_]*DISABLE/i);
     expect(content).not.toMatch(/DISABLE_AGENTKIT/i);
-    // Exports a V2 plugin object with id and setup, and never subscribes to
-    // pre-tool execution in M3.
+    // Exports a V2 plugin object with id and setup; M4 subscribes pre-tool.
     expect(content).toContain("id: 'agentkit'");
     expect(content).toContain('setup(ctx)');
-    expect(content).not.toContain("hook('execute.before'");
-    expect(content).not.toContain('tool.execute.before');
+    expect(content).toContain("hook('execute.before'");
+    expect(content).toContain('tool.execute.before');
+    expect(content).toContain("hook('execute.after'");
 
     // The generated file is valid plain JavaScript (parse check by Node).
     const checkDir = makeTempDir('plugin-syntax-');
@@ -375,4 +375,25 @@ describe('OpenCode adapter install/uninstall (M3-AD-7/8/13/14/15)', () => {
     expect(syntax.status, syntax.stderr).toBe(0);
     expect(pluginContentDigest(content)).toMatch(/^sha256:[0-9a-f]{64}$/);
   });
+
+  it('reinstall diff preview shows the new pre-tool subscription when upgrading an old plugin', async () => {
+    const base = fixture('install-pre-tool-diff-');
+    const projectOpts = opts(base, 'project');
+    const target = opencodePluginPath('project', projectOpts);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(
+      target,
+      `${PLUGIN_BEGIN_MARKER}\nexport default { id: 'agentkit', setup() {} };\n${PLUGIN_END_MARKER}\n`,
+    );
+    const plan = await opencodeAdapter.plan('install', projectOpts);
+    expect(plan.action).toBe('update');
+    expect(plan.preview).toContain('~ update');
+    const added = plan.preview
+      .split('\n')
+      .filter((line) => line.startsWith('+ '))
+      .join('\n');
+    expect(added).toContain("hook('execute.before'");
+    expect(added).toContain('tool.execute.before');
+  });
+
 });

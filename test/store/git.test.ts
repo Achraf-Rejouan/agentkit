@@ -70,6 +70,46 @@ describe('hardened Git helper whitelist', () => {
   });
 });
 
+describe('hardened Git helper cat-file blob whitelist (M4-LBL-9 / D3)', () => {
+  it('cat-file blob allowed; only blob type; filters/textconv sentinel never run', () => {
+    const repo = makeRepo();
+    const blob = runGitText(['rev-parse', 'HEAD:a.txt'], { cwd: repo });
+    expect(blob).toMatch(/^[0-9a-f]{40}$/);
+    const tree = runGitText(['rev-parse', 'HEAD^{tree}'], { cwd: repo });
+    expect(runGit(['cat-file', 'blob', blob], { cwd: repo }).stdout.toString('utf8')).toBe('hello\n');
+
+    for (const args of [
+      ['cat-file', 'commit', blob],
+      ['cat-file', 'tree', tree],
+      ['cat-file', 'tag', blob],
+      ['cat-file', 'blob', '--filters'],
+      ['cat-file', 'blob', blob, '--filters'],
+      ['cat-file', 'blob', blob, '--textconv'],
+      ['cat-file', 'blob', '--batch'],
+      ['cat-file', 'blob'],
+      ['cat-file', 'blob', blob, 'extra'],
+      ['cat-file', 'blob', 'HEAD:a.txt'],
+      ['cat-file', 'blob', blob.toUpperCase()],
+    ]) {
+      expect(() => validateGitArgs(args), JSON.stringify(args)).toThrow(GitCommandRejectedError);
+    }
+
+    const root = tempDir('git-catfile-sentinel-');
+    const sentinel = path.join(root, 'sentinel');
+    const script = path.join(root, 'sentinel.sh');
+    writeFileSync(script, `#!/bin/sh\ntouch '${sentinel}'\ncat\n`, { mode: 0o755 });
+    chmodSync(script, 0o755);
+    writeFileSync(path.join(repo, '.gitattributes'), '* filter=evil diff=evil\n');
+    execFileSync('git', ['config', 'filter.evil.smudge', `${script}`], { cwd: repo });
+    execFileSync('git', ['config', 'filter.evil.clean', `${script}`], { cwd: repo });
+    execFileSync('git', ['config', 'filter.evil.process', `${script}`], { cwd: repo });
+    execFileSync('git', ['config', 'diff.evil.textconv', `${script}`], { cwd: repo });
+    const out = runGit(['cat-file', 'blob', blob], { cwd: repo }).stdout.toString('utf8');
+    expect(out).toBe('hello\n');
+    expect(existsSync(sentinel)).toBe(false);
+  });
+});
+
 describe('hardened Git helper environment', () => {
   it('scrubs inherited GIT_* variables and sets the required hardening env', () => {
     const repo = makeRepo();

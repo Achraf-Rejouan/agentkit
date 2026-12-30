@@ -190,7 +190,7 @@ describe('opencode adapter', () => {
     });
   });
 
-  it('capabilities: observed only for recorder-proved events, everything else assumed; pre-tool not installed (Guard M4)', async () => {
+  it('capabilities: observed only for recorder-proved events, everything else assumed; pre-tool configured until verified (M4)', async () => {
     const baseEnv: AdapterEnv = {
       homeDir: '/home/test',
       repoDir: '/repo',
@@ -203,7 +203,15 @@ describe('opencode adapter', () => {
     expect(observed.versionRange).toBe('2.6.6');
     expect(observed.configScopes).toEqual(['user', 'project']);
     expect(observed.runsViaShell).toBe(false);
-    expect(observed.events.some((event) => event.kind === 'tool.pre')).toBe(false);
+    const pre = observed.events.find((event) => event.kind === 'tool.pre');
+    expect(pre).toMatchObject({
+      native: 'tool.execute.before',
+      confidence: 'observed',
+      effects: ['block'],
+      sync: true,
+      failMode: 'closed',
+    });
+    expect(pre?.verified).toBeUndefined();
     const byNative = new Map(observed.events.map((event) => [event.native, event]));
     expect(byNative.get('tool.execute.after')).toMatchObject({
       kind: 'tool.post',
