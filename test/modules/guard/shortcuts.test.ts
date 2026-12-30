@@ -61,6 +61,8 @@ describe('shortcut detection corpus (M4-TG-6/R-4)', () => {
     expect(serialized).not.toContain(secret);
     expect(serialized).not.toContain('expect(1).toBe(1)');
     expect(serialized).not.toContain('vitest run --passWithNoTests');
+    expect(serialized).not.toContain('it.skip(');
+    expect(serialized).not.toContain('// .skip(');
 
     // Guard module on turn.end and commit.pre warns by default, denies strict.
     const guard = createGuardModule({ repoDir: fx.repoDir, repoId: fx.repoId, profile: 'default' });

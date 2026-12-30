@@ -117,8 +117,8 @@ export function validateGitArgs(args: readonly string[]): void {
         reject('cat-file is only allowed as `cat-file blob <oid>`');
       }
       const oid = rest[1] ?? '';
-      if (!/^[0-9a-f]{4,64}$/.test(oid)) {
-        reject('cat-file oid must be a lowercase hex object id');
+      if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(oid)) {
+        reject('cat-file oid must be 40 or 64 lowercase hex characters');
       }
       break;
     }

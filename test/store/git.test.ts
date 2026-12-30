@@ -71,6 +71,88 @@ describe('hardened Git helper whitelist', () => {
 });
 
 describe('hardened Git helper cat-file blob whitelist (M4-LBL-9 / D3)', () => {
+  it('validates oid as exactly 40 or 64 lowercase hex before spawning', () => {
+    expect(() => validateGitArgs(['cat-file', 'blob', 'a'.repeat(40)])).not.toThrow();
+    expect(() => validateGitArgs(['cat-file', 'blob', 'b'.repeat(64)])).not.toThrow();
+
+    const root = tempDir('git-catfile-oid-spawn-');
+    const fakeBin = path.join(root, 'bin');
+    mkdirSync(fakeBin);
+    const marker = path.join(root, 'spawned');
+    const fakeGit = path.join(fakeBin, 'git');
+    writeFileSync(fakeGit, `#!/bin/sh\ntouch '${marker}'\nexit 0\n`, { mode: 0o755 });
+    chmodSync(fakeGit, 0o755);
+    const env = { ...process.env, PATH: `${fakeBin}${path.delimiter}${process.env.PATH ?? ''}` };
+
+    const invalidOids = [
+      '',
+      'a'.repeat(39),
+      'a'.repeat(41),
+      'a'.repeat(63),
+      'a'.repeat(65),
+      'a'.repeat(4),
+      'A'.repeat(40),
+      'g'.repeat(40),
+      `-${'a'.repeat(39)}`,
+      '--batch',
+      '-p',
+      '-t',
+      ` ${'a'.repeat(40)}`,
+      `${'a'.repeat(40)} `,
+      `${'a'.repeat(40)}\n`,
+      `${'a'.repeat(40)}\0`,
+      `\0${'a'.repeat(40)}`,
+      'HEAD:a.txt',
+    ];
+    for (const oid of invalidOids) {
+      expect(
+        () => runGit(['cat-file', 'blob', oid], { cwd: root, env }),
+        JSON.stringify(oid),
+      ).toThrow(GitCommandRejectedError);
+      expect(existsSync(marker), JSON.stringify(oid)).toBe(false);
+    }
+  });
+
+  it('refuses --batch/--filters/--textconv/-p/-t and non-blob forms before spawning', () => {
+    const root = tempDir('git-catfile-option-spawn-');
+    const fakeBin = path.join(root, 'bin');
+    mkdirSync(fakeBin);
+    const marker = path.join(root, 'spawned');
+    const fakeGit = path.join(fakeBin, 'git');
+    writeFileSync(fakeGit, `#!/bin/sh\ntouch '${marker}'\nexit 0\n`, { mode: 0o755 });
+    chmodSync(fakeGit, 0o755);
+    const env = { ...process.env, PATH: `${fakeBin}${path.delimiter}${process.env.PATH ?? ''}` };
+    const oid = 'a'.repeat(40);
+    const refused: string[][] = [
+      ['cat-file', '--batch', oid],
+      ['cat-file', 'blob', '--batch'],
+      ['cat-file', 'blob', oid, '--batch'],
+      ['cat-file', '--batch-check', oid],
+      ['cat-file', 'blob', '--filters'],
+      ['cat-file', 'blob', oid, '--filters'],
+      ['cat-file', 'blob', '--textconv'],
+      ['cat-file', 'blob', oid, '--textconv'],
+      ['cat-file', '-p', oid],
+      ['cat-file', 'blob', oid, '-p'],
+      ['cat-file', '-t', oid],
+      ['cat-file', 'blob', oid, '-t'],
+      ['cat-file', 'blob', 'blob'],
+      ['cat-file', 'commit', oid],
+      ['cat-file', 'tree', oid],
+      ['cat-file', 'tag', oid],
+      ['cat-file', 'blob'],
+      ['cat-file', 'blob', oid, 'extra'],
+    ];
+    for (const args of refused) {
+      expect(() => validateGitArgs(args), JSON.stringify(args)).toThrow(GitCommandRejectedError);
+      expect(
+        () => runGit(args, { cwd: root, env }),
+        JSON.stringify(args),
+      ).toThrow(GitCommandRejectedError);
+      expect(existsSync(marker), JSON.stringify(args)).toBe(false);
+    }
+  });
+
   it('cat-file blob allowed; only blob type; filters/textconv sentinel never run', () => {
     const repo = makeRepo();
     const blob = runGitText(['rev-parse', 'HEAD:a.txt'], { cwd: repo });
@@ -106,6 +188,42 @@ describe('hardened Git helper cat-file blob whitelist (M4-LBL-9 / D3)', () => {
     execFileSync('git', ['config', 'diff.evil.textconv', `${script}`], { cwd: repo });
     const out = runGit(['cat-file', 'blob', blob], { cwd: repo }).stdout.toString('utf8');
     expect(out).toBe('hello\n');
+    expect(existsSync(sentinel)).toBe(false);
+  });
+
+  it('refuses tree, commit and tag oids passed to cat-file blob', () => {
+    const repo = makeRepo();
+    const commit = runGitText(['rev-parse', 'HEAD'], { cwd: repo });
+    const tree = runGitText(['rev-parse', 'HEAD^{tree}'], { cwd: repo });
+    execFileSync(
+      'git',
+      ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'tag', '-a', 'v1', '-m', 'tag'],
+      { cwd: repo },
+    );
+    const tag = runGitText(['rev-parse', 'v1'], { cwd: repo });
+    for (const oid of [tree, commit, tag]) {
+      expect(oid, oid).toMatch(/^[0-9a-f]{40}$/);
+      expect(() => runGit(['cat-file', 'blob', oid], { cwd: repo }), oid).toThrow(GitError);
+    }
+  });
+
+  it('a configured clean filter or textconv that writes a sentinel never runs via cat-file', () => {
+    const repo = makeRepo();
+    const blob = runGitText(['rev-parse', 'HEAD:a.txt'], { cwd: repo });
+    const root = tempDir('git-catfile-filter-clean-');
+    const sentinel = path.join(root, 'sentinel-clean');
+    const clean = path.join(root, 'clean.sh');
+    const textconv = path.join(root, 'textconv.sh');
+    writeFileSync(clean, `#!/bin/sh\ntouch '${sentinel}'\ncat\n`, { mode: 0o755 });
+    writeFileSync(textconv, `#!/bin/sh\ntouch '${sentinel}'\ncat "$1"\n`, { mode: 0o755 });
+    chmodSync(clean, 0o755);
+    chmodSync(textconv, 0o755);
+    writeFileSync(path.join(repo, '.gitattributes'), '*.txt filter=evil diff=evil\n');
+    execFileSync('git', ['config', 'filter.evil.clean', clean], { cwd: repo });
+    execFileSync('git', ['config', 'filter.evil.smudge', clean], { cwd: repo });
+    execFileSync('git', ['config', 'filter.evil.process', clean], { cwd: repo });
+    execFileSync('git', ['config', 'diff.evil.textconv', textconv], { cwd: repo });
+    expect(runGit(['cat-file', 'blob', blob], { cwd: repo }).stdout.toString('utf8')).toBe('hello\n');
     expect(existsSync(sentinel)).toBe(false);
   });
 });

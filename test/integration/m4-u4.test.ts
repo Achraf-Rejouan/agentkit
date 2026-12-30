@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../../src/modules/verify/config.js';
@@ -117,9 +117,34 @@ describe('M4-U4 weakened test flagged from diff via plugin/hook path', () => {
     expect(recordText(records)).not.toContain(SECRET_BODY);
     expect(recordText(records)).not.toContain('expect(1).toBe(1)');
     expect(recordText(records)).not.toContain('vitest run --passWithNoTests');
+
+    // Grep the entire state store (all logs, evidence, reports, cache,
+    // blobs, trust, flags) — shortcut detection must never persist file
+    // contents or added lines anywhere.
+    const wholeStore = readTreeText(fx.stateRoot);
+    for (const forbidden of [
+      SECRET_BODY,
+      'const body =',
+      "it.skip('works'",
+      'expect(1).toBe(1)',
+      'vitest run --passWithNoTests',
+    ]) {
+      expect(wholeStore, forbidden).not.toContain(forbidden);
+    }
   }, 60_000);
 });
 
 function recordText(records: readonly { type: string; data: Record<string, unknown> }[]): string {
   return JSON.stringify(records);
+}
+
+function readTreeText(dir: string): string {
+  let text = '';
+  for (const entry of readdirSync(dir)) {
+    const full = path.join(dir, entry);
+    const stat = statSync(full);
+    if (stat.isDirectory()) text += readTreeText(full);
+    else if (stat.isFile()) text += `\n${entry}\n${readFileSync(full, 'utf8')}`;
+  }
+  return text;
 }
