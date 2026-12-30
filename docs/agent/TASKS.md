@@ -1,6 +1,6 @@
 # Tasks
 
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 Status values: `todo` | `in-progress` | `blocked` | `done`.
 
@@ -10,31 +10,29 @@ Do not edit files listed under another active task's scope.
 
 ## Active Tasks and File Ownership
 
-Currently **no task is claimed by another active worktree**. The working tree
-on `m3-hook` contains uncommitted M3 Phase D/E and SSOT changes; treat them as
-owned by the current session until reviewed/handed off.
+Currently **no task is claimed by another active worktree**. M4 is complete on
+branch `m4-guard` (repo root) and remains unmerged per instructions.
 
 | Task ID | Status | Owner | Worktree / branch | Scope / files | Notes |
 |---|---|---|---|---|---|
-| `M3-D` | done (working tree, uncommitted) | current session | `m3-hook` / repo root | `src/adapters/opencode/{index,plugin,parse}.ts`, `src/modules/doctor.ts`, `src/cli.ts`, matching tests | OpenCode install/uninstall/plugin/doctor; waiting user review/commit authorization |
-| `M3-E` | done (working tree, uncommitted) | current session | `m3-hook` / repo root | `src/bench/hook.ts`, `docs/benchmarks.md`, `test/cli/bench.test.ts`, M3 docs/matrix | E1 bench recorded; all matrix rows `done`; waiting user review/commit authorization |
-| `SSOT-1` | done (working tree, uncommitted) | current session | `m3-hook` / repo root | `docs/agent/**`, `AGENTS.md`, `ARCHITECTURE.md` | Tool-agnostic file-based SSOT docs; no product features/refactors |
+| `M4` | done | current session | `m4-guard` / repo root | `src/modules/guard/**`, `src/modules/doctor*.ts`, `src/pipeline/**`, `src/hook/**`, `src/adapters/opencode/**`, `src/schema/**`, `src/store/git.ts`, `src/cli.ts`, `docs/adr/0006-m4-guard.md`, `docs/progress/M4*`, `docs/M4-manual-acceptance.md`, tests | Guard v1 per D1–D7; matrix all `done`; 12/12 mutations caught; real canary verified OpenCode 2.7.0; commits `504fc21`, `a1ea238`, docs commit(s) on `m4-guard` |
 
 ## Backlog / Follow-ups
 
 | Task ID | Status | Owner | Scope | Notes / acceptance |
 |---|---|---|---|---|
-| `M3-COMMIT` | todo (blocked on user permission) | unassigned | M3 Phase D/E + docs + SSOT | Do not commit/push unless user explicitly requests; then commit logical phases on `m3-hook` without merge/tag/rebase/amend/force-push |
-| `M3-MANUAL` | todo | maintainer | real OpenCode with generated plugin | M3 acceptance manual run: edit feedback + completion gate block against scratch repo/temp HOME/XDG; see `docs/UNRESOLVED.md` M3-03 |
-| `M4` | todo (future milestone) | unassigned | Guard, pre-tool enforcement, live canary | Read `PROJECT_SPEC.md` §17 M4 and plan only after M3 acceptance; update ADRs/matrix first |
+| `M4-MERGE` | todo (blocked on user request) | unassigned | merge `m4-guard` into `main` | Do not merge/tag/push unless user explicitly requests; final M4 report lists merge commands |
+| `M4-ERRATUM` | todo | maintainer | apply proposed §7.2 erratum (M4-01) | `cat-file blob <oid>` additive to hardened Git helper whitelist; frozen spec not edited by agents |
+| `M3-MANUAL` | todo | maintainer | real OpenCode with generated plugin | M3 manual acceptance (edit feedback + completion re-prompt) still separate; v2.7.0 pre-tool canary verified by M4, edit/completion observations remain v2.6.6-only (M4-04) |
 
 ## Completed Tasks (Reference)
 
 | Task ID | Summary | Evidence |
 |---|---|---|
-| `M3-D` | OpenCode adapter end-to-end (D1–D10) | `docs/progress/M3.md` Phase D; `docs/adr/0005-m3-opencode-first.md`; tests in `test/adapters/`, `test/cli/doctor.test.ts`, `test/contract/`, `test/integration/m3-u{1,2,3}.test.ts` |
-| `M3-E` | Benchmark E1 + docs wrap-up | `docs/progress/M3.md` Phase E; `docs/benchmarks.md`; `test/cli/bench.test.ts`; matrix all `done` |
+| `M3-D` | OpenCode adapter end to end (D1–D10) | `docs/progress/M3.md` Phase D; ADR-0005; tag `m3` |
+| `M3-E` | Benchmark E1 + docs wrap-up | `docs/progress/M3.md` Phase E; `docs/benchmarks.md` |
 | `SSOT-1` | Tool-agnostic SSOT docs | `AGENTS.md`, `ARCHITECTURE.md`, `docs/agent/**` |
+| `M4` | Guard v1 (rules, trust/tamper, shortcuts, pre-tool enforcement, live canary, truth, `policy test`) | `docs/progress/M4.md`; `docs/adr/0006-m4-guard.md`; `docs/progress/M4-test-matrix.md` (all `done`, no `MISSING`); `docs/M4-manual-acceptance.md`; commits `504fc21`, `a1ea238` + docs commit(s) |
 
 ## How to Add a Task
 

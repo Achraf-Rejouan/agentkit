@@ -1,61 +1,75 @@
 # Session Handoff
 
-Last updated: 2026-12-29 (SSOT initial session)
-
-Use `docs/agent/templates/session-handoff.md` for future handoffs. Keep this
-concise and factual; it is the first file the next agent reads after
-`AGENTS.md`, `CURRENT_STATE.md`, and `TASKS.md`.
-
-## Where We Are
-
-- **Branch / HEAD:** `m3-hook` @ `49379cc`
-- **Working tree:** dirty (uncommitted M3 Phase D/E implementation, tests,
-  docs and the SSOT docs). No commit or push was made (per instruction; no
-  commit/push without explicit user request).
-- **Milestone:** M3 Phases 0/A/B/C committed; Phases D/E implemented and
-  verified in the working tree; M3 test matrix all rows `done`, no `MISSING`.
-  M3 manual real-OpenCode acceptance remains open for maintainer.
+- **Date / agent:** 2026-12-30 / OpenCode (M4 Guard v1 session)
+- **Branch / HEAD:** `m4-guard`; implementation `504fc21`, tests `a1ea238`,
+  M4 docs/final-state commit on top (run `git log --oneline -5` for exact
+  HEAD).
+- **Worktree:** repo root `/home/achraf_rejouan/Downloads/Projects/agentkit`
+- **Working tree state:** clean after M4 docs commits; no merge/tag/push to
+  `main`. `PROJECT_SPEC.md` and `MASTER_IMPLEMENTATION_PROMPT.md` untouched.
+- **Assigned task ID / status:** `M4` — done on `m4-guard`; M4 report ready.
 
 ## Completed This Session
 
-- Wrote and ran Phase D/E tests:
-  - `test/adapters/install.test.ts` (M3-AD-7/8/13/14/15)
-  - `test/adapters/opencode-plugin.test.ts` (M3-AD-5/6/17/18)
-  - `test/cli/doctor.test.ts` (M3-AD-9/16, M3-FFP-6, M3-R-1)
-  - `test/contract/adapter-contract.test.ts` (M3-AD-11)
-  - `test/integration/m3-u1.test.ts`, `m3-u2.test.ts`, `m3-u3.test.ts`
-  - `test/integration/pre-commit.test.ts` updated for M3-R-4
-  - `test/cli/bench.test.ts` benchmark smoke
-  - `test/helpers/plugin-harness.ts` helper
-- Updated M3 docs: `docs/progress/M3.md` Phase D/E, matrix all `done`,
-  ADR-0005 implementation notes Phases D/E, `docs/UNRESOLVED.md` M3-02/M3-03,
-  `docs/benchmarks.md` E1 results (fallback p50 35.85 ms / p95 37.61 ms; full
-  pipeline p50 139.35 ms / p95 142.08 ms, n=10, Node v26.15.1, Linux 7.3.9).
-- Created tool-agnostic file-based SSOT: `AGENTS.md`, `ARCHITECTURE.md`,
-  `docs/agent/{README,CURRENT_STATE,TASKS,DECISIONS,CHANGELOG,SESSION_HANDOFF,VALIDATION}.md`
-  and `docs/agent/templates/*`.
+- Implemented M4 Guard v1 per ADR-0006 D1–D7: shell parser/bounded rules,
+  profiles and degraded decisions, policy test, agent-config trust/tamper,
+  shortcut detection, hardened `cat-file blob`, TTY-only approval CLI,
+  OpenCode pre-tool subscription, planner/doctor configured-vs-verified truth,
+  persisted BlockStatus, consented isolated live canary and doctor
+  provenance/truth/anchor output.
+- Added tests: `test/modules/guard/*`, `test/cli/policy-test.test.ts`,
+  `test/cli/trust-agent-config.test.ts`, `test/cli/doctor-live.test.ts`,
+  `test/integration/m4-u4/u5/u6.test.ts`, plus extensions to adapter/doctor/
+  planner/git/hook tests. Test matrix all rows `done`, no `MISSING`.
+- Ran required mutations in isolated copies and restored each: 12/12 caught.
+- Ran a real consented canary in an isolated `/tmp` scratch repo with temp
+  HOME/XDG/state/config against installed OpenCode v2.7.0:
+  `live canary: verified agent=opencode version=2.7.0 marker=absent
+  denialText=yes exitCode=0`; doctor then reported `truth=verified;
+  blocking=blocking` (`docs/M4-manual-acceptance.md`).
+- Updated ADR-0006 implementation notes, M4 progress/matrix/manual acceptance,
+  `docs/UNRESOLVED.md` (M3-02/M4-02/M4-03 closed; M4-04 added; M4-01 erratum),
+  and SSOT docs (`CURRENT_STATE`, `TASKS`, `CHANGELOG`, `DECISIONS`,
+  `VALIDATION`, `ARCHITECTURE`).
 
-## Verification
+## Verification Actually Run
 
-See `docs/agent/VALIDATION.md` for exact latest command outputs. Last known
-Linux gate: all six commands green, test 62 files / 512 tests passed.
-Re-run `pnpm install --frozen-lockfile`, `typecheck`, `lint`, `depcheck`,
-`test`, `build` before making new claims. All tests use temp fixtures; no
-real OpenCode configs/repos were touched.
+See `docs/agent/VALIDATION.md` 2026-12-30 entry. Linux 7.3.11-arch1-2, Node
+v26.15.1, pnpm v12.30.1: install, typecheck, lint, depcheck, test (76 files /
+576 tests passed), build all exit 0; benchmark non-gating p50 35.88 ms
+bootstrap / 145.60 ms pipeline. Mutations 12/12 caught. Real canary verified
+2.7.0. No real agent config/repo touched.
 
 ## Next Action
 
-1. User review of M3 Phase D/E + SSOT changes; make requested edits.
-2. If user explicitly authorizes commit: commit M3 changes logically (no
-   merge/tag/rebase/amend/force-push; no push unless asked).
-3. Remaining M3 acceptance: maintainer manual run with real OpenCode against
-   the generated plugin (M3-03); do not claim it was done automatically.
-4. Future milestone M4 (Guard / pre-tool enforcement / live canary) only
-   after M3 acceptance; read frozen spec §17 M4 first.
+1. User review and final M4 report acceptance.
+2. If user explicitly requests: merge `m4-guard` into `main` using the
+   commands in the final report (do not push/tag unless asked).
+3. Optional follow-ups: M3 manual acceptance on v2.7.0 (`M3-03`), apply M4-01
+   spec erratum (user-owned), review M4-04 confidence boundary.
 
-## Open Questions / Risks
+## Blockers / Open Questions / Risks
 
-- `doctor --live` / `--print-anchor` intentionally reserved in M3 (M3-02).
-- No `file.edited` event in OpenCode v2.6.6 recording; `session.created`
-  remains `assumed` (M3-01).
-- The working tree is intentionally uncommitted; preserve it.
+- M4-01 proposed §7.2 erratum remains open for user to apply to frozen spec
+  (implementation already uses `cat-file blob <oid>`).
+- M4-04: v2.7.0 pre-tool canary verified; edit/completion capabilities remain
+  recorder-observed only on v2.6.6 until M3 manual acceptance is repeated on
+  v2.7.0.
+- M3-03 M3 maintainer manual acceptance remains separate.
+
+## Files Touched / Ownership Notes
+
+- Implementation: `src/modules/guard/**`, `src/modules/doctor-canary.ts`,
+  `src/modules/doctor.ts`, `src/schema/{truth,events,adapters,index}.ts`,
+  `src/pipeline/{pipeline,planner,truth}.ts`, `src/hook/main.ts`,
+  `src/adapters/opencode/{plugin,capabilities}.ts`, `src/cli.ts`,
+  `src/store/git.ts`.
+- Tests: `test/modules/guard/**`, `test/cli/{policy-test,trust-agent-config,
+  doctor-live}.test.ts`, `test/integration/m4-u{4,5,6}.test.ts`, updated
+  adapter/doctor/planner/git/hook tests.
+- Docs: `docs/adr/0006-m4-guard.md`, `docs/progress/M4*.md`,
+  `docs/M4-manual-acceptance.md`, `docs/UNRESOLVED.md`,
+  `docs/agent/{CURRENT_STATE,TASKS,DECISIONS,CHANGELOG,SESSION_HANDOFF,
+  VALIDATION}.md`, `ARCHITECTURE.md`.
+- No uncommitted work remains after final M4 docs commit; no other worktree
+  was active.

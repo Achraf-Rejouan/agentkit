@@ -3,6 +3,31 @@
 Human-readable history for agents and maintainers. Detailed phase evidence is
 in `docs/progress/M*.md`, test matrices, ADRs, and Git history.
 
+
+## Unreleased (branch `m4-guard`, commits `504fc21` + `a1ea238` + docs)
+
+### M4 Guard v1
+
+- Added Guard module (`src/modules/guard/`): bounded shell-word parser, exact/
+  glob built-in rules for protected paths, dangerous commands, sensitive
+  reads, default/strict profiles, degraded ask records, `policy test`,
+  agent-config trust/tamper detection, diff shortcut detection (warn default,
+  no contents stored), persisted BlockStatus.
+- Added TTY-only `agentkit trust agent-config list|approve|revoke`; changed
+  digests become `untrusted: changed`, tampered `_trust` stream detected;
+  hardened Git helper gains `cat-file blob <oid>` (erratum M4-01).
+- Added OpenCode `tool.execute.before` pre-tool gate with short thrown deny
+  reason and fail-closed launch failures; planner/doctor report pre-tool
+  `configured` until a matching verified BlockStatus makes it `blocking`.
+- Added consented `doctor --live [--yes]` isolated canary and `--print-anchor`;
+  doctor reports provenance labels, configured-vs-verified truth rows, stale
+  after agent upgrade, agent-config drift, and verified block signal.
+- Added tests for every §15.2 "Trust and guard" row and labels/truth rows,
+  U4/U5/U6 integration, real canary fake harness; 12/12 required mutations
+  caught; 76 files / 576 tests passed. Real canary verified on OpenCode
+  v2.7.0. See `docs/progress/M4.md`, `docs/adr/0006-m4-guard.md`,
+  `docs/M4-manual-acceptance.md`.
+
 ## Unreleased (working tree on `m3-hook`, uncommitted)
 
 ### M3 Phase D — OpenCode adapter end to end

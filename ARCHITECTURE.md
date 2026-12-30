@@ -18,7 +18,8 @@ adapters do not make policy decisions.
 ```
 CLI (src/cli.ts)
   ├─ modules/verify   verification engine (config, runner, reuse, gate, trust, init/hook)
-  ├─ modules/doctor   installation/health reporting
+  ├─ modules/guard    bounded rules, shell parser, trust/tamper, shortcuts, policy test
+  ├─ modules/doctor   installation/health reporting and consented live canary
   ├─ pipeline         deterministic hook decision composition
   ├─ hook             dependency-free bootstrap + static fallback + main wiring
   ├─ adapters         pluggable agent adapters (OpenCode, git; future agents)
@@ -31,8 +32,9 @@ Key rules enforced by `depcheck` and tests:
 
 - `src/schema` is pure: no filesystem/process/network I/O.
 - `src/store` owns all durable state and locking; other layers use its APIs.
-- `src/pipeline` is deterministic and injectable; production M3 has an empty
-  Guard slot (Guard arrives in M4).
+- `src/pipeline` is deterministic and injectable; production M4 wires the
+  Guard module (`src/modules/guard/module.ts`) at `tool.pre`/`tool.post`,
+  `session.start`/`turn.end` and `commit.pre`.
 - Adapters own config locations, parse/respond, capabilities, static
   fallback, and plugin generation. They never decide policy.
 - The dependency-free bootstrap (`dist/hook-bootstrap.cjs`) must require only
@@ -73,16 +75,17 @@ Key rules enforced by `depcheck` and tests:
    trust, runs `pipeline.ts` (risk hint, planner, verify module, merge,
    report), appends event/decision records before responding, and maps the
    decision to the adapter's native response.
-4. OpenCode M3 plugin subscriptions: `tool.execute.after` (edit/write
-   feedback appended to tool result), `experimental.idle` plus `session.idle`
-   backstop (completion feedback-retry with `maxBlocks=2` and
-   `continuation:true`), and `session.created` observe. It does **not**
-   subscribe `tool.execute.before`; pre-tool enforcement is M4.
+4. OpenCode M4 plugin subscriptions: `tool.execute.before` (pre-tool Guard
+   gate; deny throws `Error(short reason)`, launch failure fails closed for
+   the gate class), `tool.execute.after` (edit/write feedback appended to
+   tool result), `experimental.idle` plus `session.idle` backstop (completion
+   feedback-retry with `maxBlocks=2` and `continuation:true`), and
+   `session.created` observe.
 5. Completion loop control is derived from verified stream gate records (not
    mutable counters); the plugin cap and loop cap agree at 2. Git pre-commit
    remains the hard backstop.
 
-### Installed OpenCode adapter (M3)
+### Installed OpenCode adapter (M4)
 
 - Managed plugin path: `<configRoot>/plugins/agentkit.js`, where user root is
   `<XDG_CONFIG_HOME>/opencode` (or `<HOME>/.config/opencode`) and project
@@ -92,9 +95,16 @@ Key rules enforced by `depcheck` and tests:
   file without markers (including empty files). Uninstall removes only the
   marker block or managed file.
 - `agentkit doctor` reports installation per scope, digest, probe, truth
-  rows (`configured-only`/`unknown` until a live canary exists), store/log/
-  lock/trust health, `degraded.log` counts, and honest pre-tool enforcement
-  status (`not installed (Guard arrives in M4)`).
+  rows (`configured-only`/`unknown`, `verified` only with a matching
+  persisted BlockStatus, `stale` after agent version change), store/log/
+  lock/trust health, agent-config tamper state, `degraded.log` counts,
+  provenance labels and honest pre-tool enforcement status (`installed
+  (tool.execute.before; truth=...; blocking=...)` or `not installed`).
+- `agentkit doctor --live --yes` runs the consented isolated canary
+  (`src/modules/doctor-canary.ts`) in a fresh `/tmp` scratch repo with a
+  project-scope plugin and temp HOME/XDG/state/config; marker absent AND
+  denial text records `verified`, while marker present records
+  `configured-only` + `commandRan` and fails prominently.
 
 ## Durable State and Invariants
 
@@ -119,7 +129,10 @@ An adapter supplies:
 - `capabilities(env)`: honest `observed` / `assumed` / `documented`
   confidence; OpenCode v2.6.6 marks only recorder-proved
   `tool.execute.after` and `experimental.idle` as `observed`, assumes
-  `session.created`, omits `file.edited`, and reports no pre-tool event.
+  `session.created`, omits `file.edited`. M4 declares `tool.pre`
+  (`tool.execute.before`, block/fail-closed) but marks it `verified` only
+  with a matching persisted BlockStatus; otherwise the planner reports
+  `configured`.
 - `parse(raw, ctx)` / `respond(decision, ctx)`: pure wire normalization and
   native response mapping; malformed input never throws.
 - static `fallback`: event classes, block exit code, low-risk tool list, and
@@ -131,11 +144,13 @@ The shared adapter contract is tested in `test/contract/adapter-contract.test.ts
 future agents should satisfy the same contract rather than adding
 agent-specific branches to the pipeline or store.
 
-## Current Scope (M3)
+## Current Scope (M4)
 
-M3 targets OpenCode first: edit-tier feedback after edit/write tools, a soft
-completion gate with bounded feedback-retry, observe events, `init`/
-`uninstall`/`doctor`, and the E1 benchmark. Guard, dangerous-operation policy,
-live canary, and additional agents are later milestones. The SSOT
+M4 adds Guard v1 on top of the M3 OpenCode hook path: bounded rules and shell
+parser, protected paths, dangerous commands, sensitive reads, agent-config
+trust/tamper detection, diff shortcut detection, TTY-only agent-config
+approval, `policy test`, pre-tool plugin enforcement, truthful
+configured-vs-verified planning/doctor states and the consented live canary.
+Additional agents and release hardening remain later milestones. The SSOT
 documentation system (`docs/agent/`, `AGENTS.md`, `ARCHITECTURE.md`) is
 file-based Markdown with no daemon and is tool-agnostic.

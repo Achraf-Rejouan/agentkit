@@ -179,8 +179,8 @@ follow-ups are non-blocking unless stated.
 
 - **Sources:** PROJECT_SPEC §10.3, §17 M4; ADR-0005 D9; `docs/progress/M3.md` Phase D/E.
 - **Classification:** Deferred scope (live canary is M4).
-- **Status:** Open, non-blocking for M3. `agentkit doctor` accepts `--live` and `--print-anchor` but reports `live canary: not run in M3` and `anchor: not printed in M3`; truth rows are `configured-only` (plugin installed) or `unknown` (not installed) and never claim `verified` without a live canary. The generated plugin does not subscribe `tool.execute.before`; doctor states `pre-tool enforcement: not installed (Guard arrives in M4)`.
-- **Decision:** Implement the live canary and anchor printing in M4 alongside Guard; no M3 test is skipped — M3-FFP-6/M3-AD-9/M3-AD-16 assert the honest configured-only/unknown states and `test/cli/doctor.test.ts` asserts the reserved-flag prose.
+- **Status:** **Closed in M4** (2026-12-30). `doctor --live` now prints the consent plan (exit 0) and `--live --yes` runs the isolated canary, recording BlockStatus; `doctor --print-anchor` prints the ledger head via `verifyStreamDetailed`; the generated plugin subscribes `tool.execute.before` and doctor reports `pre-tool enforcement: installed (tool.execute.before; truth=...; blocking=...)`. M3 tests remain green with the M4 semantics (`test/cli/doctor.test.ts` updated for M4; `test/cli/doctor-live.test.ts` covers plan/canary/truth/anchor).
+- **Decision:** Implemented in M4 alongside Guard (ADR-0006 D5–D7); no M3 test row was skipped or weakened in coverage (M3-FFP-6/M3-AD-9/M3-AD-16 still assert honest configured-only/unknown->verified states).
 
 ## M3-03 — Real OpenCode manual acceptance and plugin discovery observation
 
@@ -188,3 +188,30 @@ follow-ups are non-blocking unless stated.
 - **Classification:** Manual acceptance step / recorded observation.
 - **Status:** Open (automated fake-hook + temp-probe coverage is complete; a maintainer run with real OpenCode against the generated plugin is still the M3 manual acceptance). Discovery was verified with a temp HOME/XDG probe on OpenCode v2.6.6: both `plugin/` and `plugins/` roots are read; managed path is `<root>/plugins/agentkit.js`. No real `~/.config/opencode` or repository config was modified by tests.
 - **Decision:** Keep automated tests isolated to temp HOME/XDG and generated plugins; do not depend on a real `opencode` binary in tests. Record the maintainer manual run when performed. `file.edited` remains omitted per M3-01.
+
+## M4-01 — Proposed spec erratum: §7.2 whitelist gains `cat-file blob <oid>`
+
+- **Sources:** `PROJECT_SPEC.md` §7.2 (hardened Git helper whitelist); M4 D3.
+- **Classification:** Proposed spec erratum (user applies to the spec).
+- **Status:** Open — implementation and tests use the hardened whitelist entry now; `PROJECT_SPEC.md` is frozen and not edited.
+- **Decision:** Add `cat-file blob <oid>` to the helper whitelist solely for reading known blob content (shortcut diff/content inspection without invoking filters, textconv or batch tricks). The helper validates `cat-file` with exactly `blob` and a single object id argument, rejects `--filters`, `--textconv`, `--batch` and any non-blob object type, and keeps all hardening (`-c core.fsmonitor=false -c core.hooksPath=/dev/null`, stripped `GIT_*`, timeout). Sentinel tests prove filters/textconv never run and non-blob objects are refused.
+
+## M4-02 — Additive schema fields required by D5/D6 (implementation note)
+
+- **Sources:** M4 D5/D6; `PROJECT_SPEC.md` §11.2–§11.3, §12.6.
+- **Classification:** Approved decision implementation note (additive, non-breaking).
+- **Status:** **Closed** — documented in ADR-0006 and implemented in M4 (`src/schema/adapters.ts`, `src/schema/events.ts`, `src/schema/truth.ts`, `src/pipeline/planner.ts`).
+- **Decision:** `Strength` gains `configured` (ordered below `blocking`, above `feedback`) so pre-tool enforcement reports `configured` until the live canary verifies the block signal for the installed OpenCode version; `EventSupport.verified?: boolean` is additive and drives the planner (and is covered by `capsHash`). `AgentEnv` may carry a `BlockStatus` for capabilities. `Decision` may carry additive optional `needsApproval` descriptors for §10.2; `BlockStatus` gains optional `commandRan?: boolean` and `reason?: string` for honest failed-canary states. No existing field was removed or narrowed.
+
+## M4-03 — Live canary on installed OpenCode requires explicit consent
+
+- **Sources:** M4 D6; `MASTER_IMPLEMENTATION_PROMPT.md` R6; `PROJECT_SPEC.md` §10.3, §11.5, §12.6.
+- **Classification:** Environment dependency (non-blocking when explicit consent is absent).
+- **Status:** **Observed / closed for M4** (2026-12-30). `doctor --live` prints the plan and exits 0 without `--yes`; automated tests use a fake `opencode` harness in isolated temp HOME/XDG/state/repo. A real consented `doctor --live --yes` run was performed against installed OpenCode v2.7.0 in a throwaway `/tmp` scratch repo with isolated HOME/XDG/state/config: `live canary: verified agent=opencode version=2.7.0 marker=absent denialText=yes exitCode=0`; BlockStatus recorded `{truth: verified, exitCode: 2, verifiedAgentVersion: 2.7.0, verifiedAt: 2026-12-30T16:26:55.264Z}`, and doctor reported `pre-tool enforcement: installed (tool.execute.before; truth=verified; blocking=blocking)`. Details: `docs/M4-manual-acceptance.md` §4. The scratch directory was removed and no real config/repo was touched.
+
+## M4-04 — OpenCode v2.7.0 pre-tool verified; edit/completion observations remain v2.6.6-only
+
+- **Sources:** `PROJECT_SPEC.md` Revision 1.5 §2/§11/§17 (v2.7.0 only if confirmed by acceptance), §11.2, §12.6; M4 real canary (M4-03).
+- **Classification:** Observed limitation / honest confidence.
+- **Status:** Open (documented; no test skip). The M4 live canary verified the pre-tool block signal on the installed OpenCode v2.7.0 (marker absent + denial text; doctor `truth=verified; blocking=blocking`). The M3 recorder evidence for `tool.execute.after` edit feedback and `experimental.idle` completion re-prompt was collected only on v2.6.6, and M3's manual acceptance (edit feedback + bounded completion re-prompt) has not been separately repeated on v2.7.0.
+- **Decision:** Keep `opencodeCapabilities` confidence `observed` only for v2.6.6 for edit/completion events, while pre-tool truth is version-checked via BlockStatus (`verified` only for the exact verified version, `stale` after upgrade). Re-run the M3 manual acceptance on v2.7.0 before widening `observed`/`versionRange` for edit/completion; no M3/M4 test assertion claims v2.7.0 observed edit/completion behavior.

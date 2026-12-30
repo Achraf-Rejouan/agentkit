@@ -15,6 +15,7 @@ scope are tracked in `docs/UNRESOLVED.md`.
 | `0003` | macOS CI non-gating | Accepted | Linux-only gating; macOS manual/non-gating |
 | `0004` | M2 verification engine | Accepted/complete | Config, runner, evidence, reuse, gate, trust, pre-commit |
 | `0005` | M3 OpenCode-first hook path | Accepted; implementation notes Phases A–E appended | Adapter, bootstrap, pipeline, plugin, doctor, bench |
+| `0006` | M4 Guard v1 | Accepted; implementation notes Phases A–D appended | Rules/parser, trust/tamper/shortcuts, pre-tool plugin, live canary, truth, `policy test` |
 
 ADR-0005 D1–D10 summarize M3 decisions: OpenCode first; no
 `tool.execute.before` in M3; one self-contained `in-process-plugin` with
@@ -23,6 +24,15 @@ continuation flag, UNVERIFIED at cap); edit feedback via
 `tool.execute.after`; contract types in `src/schema/adapters.ts`;
 dependency-free CJS bootstrap with static fallback; `init --agent opencode`
 /`uninstall`/`doctor`; E1 `agentkit bench hook`.
+
+ADR-0006 D1–D7 summarize M4 Guard decisions: bounded exact/glob/shell parser
+(no user regex, >64 KB deny); protected paths/dangerous commands/sensitive
+reads with default/strict profiles and degraded ask records; hardened Git
+helper adds only `cat-file blob <oid>`; agent-config tamper subjects;
+diff shortcut warnings without contents; OpenCode pre-tool `execute.before`
+throwing short deny errors; planner/doctor `configured` vs `verified`
+BlockStatus and version staleness; isolated consented live canary;
+`policy test` and four provenance labels.
 
 ## SSOT Decisions (current working tree)
 
@@ -49,10 +59,15 @@ See `docs/UNRESOLVED.md` for full text:
 - `M2-02` loop control consumer wired in M3 hook pipeline; standalone CLI is
   still one-shot.
 - `M3-01` OpenCode recorder gaps: no `file.edited`; `session.created` assumed;
-  2.6.6-only `observed` capabilities.
-- `M3-02` `doctor --live` / `--print-anchor` reserved until M4 live canary.
-- `M3-03` manual real-OpenCode acceptance pending; plugin discovery observed
-  in temp probe only.
+  2.6.6-only `observed` capabilities for edit/completion.
+- `M3-02` closed in M4: `doctor --live` / `--print-anchor` implemented.
+- `M3-03` manual real-OpenCode M3 acceptance pending (separate from M4).
+- `M4-01` proposed §7.2 erratum: `cat-file blob <oid>` whitelist (implemented
+  and tested; frozen spec not edited).
+- `M4-02` closed: additive schema fields documented/implemented.
+- `M4-03` closed/observed: real canary verified OpenCode v2.7.0.
+- `M4-04` v2.7.0 pre-tool verified; edit/completion observations remain
+  v2.6.6-only until M3 manual acceptance is repeated on v2.7.0.
 
 ## Adding a Decision
 

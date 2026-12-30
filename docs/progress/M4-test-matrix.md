@@ -1,0 +1,53 @@
+# M4 test matrix — §15.2 "Trust and guard" + labels/truth + U4/U5/U6
+
+Every bullet of §15.2 "Trust and guard" and the remaining labels/failure tests
+is mapped to a test. No row is `MISSING` at the end of M4. Tests were written
+from the spec text first, phase by phase.
+
+## "Trust and guard" (§15.2)
+
+| ID | Spec bullet (core) | Planned test(s) | Status |
+|---|---|---|---|
+| M4-TG-1 | Digest change → `untrusted: changed`; old approval never covers a new digest; tampered trust file detected | `test/modules/guard/trust.test.ts › first-seen is untrusted; unchanged approval is trusted; changed digest is untrusted: changed; old approval never covers new digest` + `› detects a tampered trust stream instead of trusting forged records` + existing `test/verify/trust.test.ts` + `test/cli/trust-cli.test.ts` | done |
+| M4-TG-2 | Hooks never prompt or run untrusted commands; resolved script-body change re-triggers approval | `test/modules/guard/trust.test.ts › hooks only read decisions and never prompt or invoke a terminal` + existing `test/verify/trust.test.ts` | done |
+| M4-TG-3 | Rule corpus: command obfuscation (`r""m -rf`, `$(echo rm)`, `bash -c`, heredocs, `find -delete`, `git -c alias.x=…`), config edits via `sed -i`/`tee`/scripts, symlink to protected path | `test/modules/guard/corpus.test.ts › denies every corpus case` + `› denies config edits via sed -i, tee, cp/mv, scripts and inline interpreters` + `› denies direct and indirect symlink writes` | done |
+| M4-TG-4 | Rule corpus: 1 MB command denied within a time bound | `test/modules/guard/corpus.test.ts › fast-path denies >64KB without parsing` | done |
+| M4-TG-5 | Rule corpus: built-in pattern fuzz with size caps | `test/modules/guard/corpus.test.ts › parser and rules never throw and stay bounded on fuzzed inputs` + `› linear-time built-in shortcut patterns and glob matcher handle large inputs` | done |
+| M4-TG-6 | Shortcut detection corpus (skips, disables, removed assertions, deleted tests, weakened config) | `test/modules/guard/shortcuts.test.ts › shortcut detection corpus warns by default and never stores contents` + `› flags deleted test files, emptied test files, net-removed assertions and weakened check config` | done |
+| M4-TG-7 | Protected paths, dangerous commands, sensitive reads per §10.1 and profiles | `test/modules/guard/rules.test.ts › denies edit/write tool events targeting protected agent/hook/config paths` + `› denies force-push, pipe-to-shell, privilege escalation, hook bypass and bulk chmod` + `› read/edit of sensitive paths asks by default and denies in strict` | done |
+| M4-TG-8 | Tamper detection of agent and hook configuration | `test/modules/guard/tamper.test.ts › first-seen is skipped; changed plugin/config digest is found at session.start, turn.end and doctor` + `› detects changed git hook configuration and tracked project config` | done |
+| M4-TG-9 | Trust approval is TTY-only; changed digest becomes untrusted; tampered trust store detected | `test/cli/trust-agent-config.test.ts › approval requires TTY; changed digest becomes untrusted; tampered store detected` | done |
+| M4-TG-10 | Agent-config trust subjects and digests never store absolute paths or contents | `test/modules/guard/tamper.test.ts › subjects use relative labels and content digests only (no absolute paths or contents)` | done |
+
+## Failure, labels and truth (§15.2)
+
+| ID | Spec bullet (core) | Planned test(s) | Status |
+|---|---|---|---|
+| M4-LBL-1 | All four provenance labels render in reports and `doctor` | `test/pipeline/report.test.ts` + `test/modules/guard/decision.test.ts › evaluated allowed/denied and degraded allowed/denied render exactly` + `test/cli/doctor.test.ts` | done |
+| M4-LBL-2 | Guard crash: Read allowed degraded, Bash rm -rf denied; invalid output never salvaged | existing `test/pipeline/failure.test.ts` | done |
+| M4-LBL-3 | Agent version change flips `verified` to `stale`; `doctor` truth states | `test/modules/guard/live-canary.test.ts › verified status is stale on agent version change (M4-LBL-3)` + `test/cli/doctor-live.test.ts › --live --yes verifies, records BlockStatus, then becomes stale after agent upgrade` + `test/integration/m4-u6.test.ts` | done |
+| M4-LBL-4 | Degraded decisions always logged or flagged; ask degradation recorded | `test/modules/guard/decision.test.ts › sensitive read ask degrades to deny with recorded degradation and needsApproval` + existing `test/cli/doctor.test.ts` | done |
+| M4-LBL-5 | Planner pre-tool strength `blocking` only when verified, else `configured` | `test/pipeline/planner.test.ts › opencode pre-tool configured until BlockStatus verified; verified block status yields blocking` | done |
+| M4-LBL-6 | `policy test` evaluates recorded normalized events against current rules | `test/cli/policy-test.test.ts › reads recorded event log records from the store` + `› reads a JSONL file of normalized events and counts invalid lines` | done |
+| M4-LBL-7 | Live canary harness consent plan, marker/denial success, ran-command failure, recording | `test/modules/guard/live-canary.test.ts › marker absent AND denial text verifies and records BlockStatus verified` + `› marker present means the denied command ran: configured-only, commandRan, prominently reported` + `test/cli/doctor-live.test.ts` | done |
+| M4-LBL-8 | OpenCode plugin pre-tool deny throws short reason; launch failure closed; reinstall diff shows subscription | `test/adapters/opencode-plugin.test.ts › execute.before denies with thrown Error(short reason), allows on allow, fails closed on launch failure/timeout/malformed (M4-LBL-8)` + `test/adapters/install.test.ts › reinstall diff preview shows the new pre-tool subscription when upgrading an old plugin` | done |
+| M4-LBL-9 | Git helper `cat-file blob` whitelist; filters/textconv never run; non-blob refused | `test/store/git.test.ts › cat-file blob allowed; only blob type; filters/textconv sentinel never run` | done |
+
+## MASTER §4 M4 + use cases
+
+| ID | Requirement | Planned test(s) | Status |
+|---|---|---|---|
+| M4-U4 | U4: weakened test (`it.skip`, removed assertion, `|| true`) flagged from diff | `test/integration/m4-u4.test.ts › flags added skip, removed assertion and || true, stores no file contents` | done |
+| M4-U5 | U5: forbidden operations (recursive delete, force-push, hook/config edit, secret read) denied or sent to approval | `test/integration/m4-u5.test.ts › denies recursive delete/config edit/force-push and asks secret read through plugin pre-tool` | done |
+| M4-U6 | U6: doctor after upgrade reports hooks present, firing (canary), configured-vs-verified, config drift | `test/integration/m4-u6.test.ts › reports installed hooks, verified canary, stale after upgrade, drift, then re-verified` | done |
+| M4-R-1 | Rule engine with bounded matchers; no user regex; linear-time anchored patterns | `test/modules/guard/corpus.test.ts › does not treat configured paths or inputs as regular expressions` + `› linear-time built-in shortcut patterns and glob matcher handle large inputs` | done |
+| M4-R-2 | D1 shell parser handles quotes/escapes/`$(...)`/backticks/heredocs/recursion/pipes/env prefixes | `test/modules/guard/shell.test.ts › parses simple commands, pipelines, separators and redirects` + `› handles quotes, escapes and empty-quote obfuscation` + `› extracts $(...) and backtick substitutions, resolving static echo/printf` + `› recurses into bash -c / sh -c up to the depth cap` + `› parses heredoc bodies fed to a shell interpreter; rejects unterminated heredoc` | done |
+| M4-R-3 | D2 profiles default/strict; asks degraded and recorded | `test/modules/guard/rules.test.ts › hard reset asks in the default profile and denies in strict` + `› degrades ask when unsupported and records the degradation with needsApproval` + `test/modules/guard/decision.test.ts` | done |
+| M4-R-4 | D3 shortcut detection warn default; no contents stored | `test/modules/guard/shortcuts.test.ts` + `test/modules/guard/corpus.test.ts` (xit boundary regression) | done |
+| M4-R-5 | D4 tamper subjects | `test/modules/guard/tamper.test.ts` | done |
+| M4-R-6 | D5 plugin pre-tool + planner/config truth | `test/adapters/opencode-plugin.test.ts` + `test/pipeline/planner.test.ts` | done |
+| M4-R-7 | D6 `doctor --live --yes` canary and BlockStatus | `test/modules/guard/live-canary.test.ts` + `test/cli/doctor-live.test.ts` | done |
+| M4-R-8 | D7 doctor provenance table + `policy test` | `test/cli/doctor.test.ts` + `test/cli/policy-test.test.ts` | done |
+| M4-R-9 | §10.2 `needs-approval` descriptor; CLI TTY approval | `test/cli/trust-agent-config.test.ts` + `test/modules/guard/decision.test.ts › needsApproval descriptor is schema-valid and never carries file contents` | done |
+
+**MISSING: none** (verified at end of M4).
