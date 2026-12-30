@@ -3,8 +3,7 @@
 Human-readable history for agents and maintainers. Detailed phase evidence is
 in `docs/progress/M*.md`, test matrices, ADRs, and Git history.
 
-
-## Unreleased (branch `m4-guard`, commits `504fc21` + `a1ea238` + docs)
+## Unreleased (branch `m4-guard`, commits `504fc21`, `a1ea238`, `45d5342` + metadata commit)
 
 ### M4 Guard v1
 

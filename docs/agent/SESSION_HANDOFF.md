@@ -2,11 +2,12 @@
 
 - **Date / agent:** 2026-12-30 / OpenCode (M4 Guard v1 session)
 - **Branch / HEAD:** `m4-guard`; implementation `504fc21`, tests `a1ea238`,
-  M4 docs/final-state commit on top (run `git log --oneline -5` for exact
-  HEAD).
+  M4 docs `45d5342`, plus final metadata commit on top (run
+  `git log --oneline -5` for exact HEAD).
 - **Worktree:** repo root `/home/achraf_rejouan/Downloads/Projects/agentkit`
-- **Working tree state:** clean after M4 docs commits; no merge/tag/push to
-  `main`. `PROJECT_SPEC.md` and `MASTER_IMPLEMENTATION_PROMPT.md` untouched.
+- **Working tree state:** clean after the final M4 metadata commit; no
+  merge/tag/push to `main`. `PROJECT_SPEC.md` and
+  `MASTER_IMPLEMENTATION_PROMPT.md` untouched.
 - **Assigned task ID / status:** `M4` — done on `m4-guard`; M4 report ready.
 
 ## Completed This Session

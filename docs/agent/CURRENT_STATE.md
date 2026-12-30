@@ -8,8 +8,9 @@ Last updated: 2026-12-30
 - **Base:** `main` @ `10fe3f4` (tag `m3`); tags: `m0`, `m1`, `m2`, `m3`,
   `spec-v1.3`
 - **M4 commits on branch:** `504fc21` (Guard v1 implementation), `a1ea238`
-  (M4 tests), plus the M4 documentation/final-state commit(s) on top.
-- **Working tree:** clean after the final M4 docs commit (only intended M4
+  (M4 tests), `45d5342` (M4 docs/manual acceptance/SSOT), plus this final
+  metadata commit on top.
+- **Working tree:** clean after the final M4 metadata commit (only intended M4
   branch commits; nothing merged/tagged/pushed to `main`).
 
 ## Milestone State

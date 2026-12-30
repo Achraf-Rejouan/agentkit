@@ -15,7 +15,7 @@ branch `m4-guard` (repo root) and remains unmerged per instructions.
 
 | Task ID | Status | Owner | Worktree / branch | Scope / files | Notes |
 |---|---|---|---|---|---|
-| `M4` | done | current session | `m4-guard` / repo root | `src/modules/guard/**`, `src/modules/doctor*.ts`, `src/pipeline/**`, `src/hook/**`, `src/adapters/opencode/**`, `src/schema/**`, `src/store/git.ts`, `src/cli.ts`, `docs/adr/0006-m4-guard.md`, `docs/progress/M4*`, `docs/M4-manual-acceptance.md`, tests | Guard v1 per D1–D7; matrix all `done`; 12/12 mutations caught; real canary verified OpenCode 2.7.0; commits `504fc21`, `a1ea238`, docs commit(s) on `m4-guard` |
+| `M4` | done | current session | `m4-guard` / repo root | `src/modules/guard/**`, `src/modules/doctor*.ts`, `src/pipeline/**`, `src/hook/**`, `src/adapters/opencode/**`, `src/schema/**`, `src/store/git.ts`, `src/cli.ts`, `docs/adr/0006-m4-guard.md`, `docs/progress/M4*`, `docs/M4-manual-acceptance.md`, tests | Guard v1 per D1–D7; matrix all `done`; 12/12 mutations caught; real canary verified OpenCode 2.7.0; commits `504fc21`, `a1ea238`, `45d5342` + final metadata commit on `m4-guard` |
 
 ## Backlog / Follow-ups
 
@@ -32,7 +32,7 @@ branch `m4-guard` (repo root) and remains unmerged per instructions.
 | `M3-D` | OpenCode adapter end to end (D1–D10) | `docs/progress/M3.md` Phase D; ADR-0005; tag `m3` |
 | `M3-E` | Benchmark E1 + docs wrap-up | `docs/progress/M3.md` Phase E; `docs/benchmarks.md` |
 | `SSOT-1` | Tool-agnostic SSOT docs | `AGENTS.md`, `ARCHITECTURE.md`, `docs/agent/**` |
-| `M4` | Guard v1 (rules, trust/tamper, shortcuts, pre-tool enforcement, live canary, truth, `policy test`) | `docs/progress/M4.md`; `docs/adr/0006-m4-guard.md`; `docs/progress/M4-test-matrix.md` (all `done`, no `MISSING`); `docs/M4-manual-acceptance.md`; commits `504fc21`, `a1ea238` + docs commit(s) |
+| `M4` | Guard v1 (rules, trust/tamper, shortcuts, pre-tool enforcement, live canary, truth, `policy test`) | `docs/progress/M4.md`; `docs/adr/0006-m4-guard.md`; `docs/progress/M4-test-matrix.md` (all `done`, no `MISSING`); `docs/M4-manual-acceptance.md`; commits `504fc21`, `a1ea238`, `45d5342` + metadata commit |
 
 ## How to Add a Task
 
