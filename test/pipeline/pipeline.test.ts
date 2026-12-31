@@ -7,7 +7,7 @@ import {
   type HookModule,
 } from '../../src/pipeline/pipeline.js';
 import type { Verdict } from '../../src/schema/primitives.js';
-import { toolEvent } from './helpers.js';
+import { makeEvent, toolEvent } from './helpers.js';
 
 /**
  * M3-FFP-8 (spec §12.3, §15.2): module throw/hang/garbage injection preserves
@@ -63,6 +63,24 @@ describe('module throw/hang/garbage injection preserves verdict table', () => {
       expect(result.decision.flags, `verify ${name}`).toContain('unverified');
       expect(result.decision.guard).toBe('evaluated');
       expect(result.decision.findings.some((f) => f.rule === 'verify-unavailable')).toBe(true);
+    }
+  });
+
+  it('E8/T6: verify-module crash at commit.pre denies the commit', async () => {
+    for (const [name, run] of failures) {
+      const result = await runPipeline({
+        event: makeEvent({ kind: 'commit.pre' }),
+        guard: { id: 'guard', run: () => ({ verdict: 'allow' }) },
+        verify: { id: 'verify', run },
+        policy: { hookTimeoutMs: 60 },
+      });
+      expect(result.decision.verdict, `verify ${name} commit.pre`).toBe('deny');
+      expect(result.decision.flags, `verify ${name} commit.pre`).toContain('unverified');
+      expect(
+        result.decision.findings.some((finding) => finding.rule === 'verify-unavailable'),
+        `verify ${name} commit.pre`,
+      ).toBe(true);
+      expect(result.moduleFailures[0]?.module, `verify ${name} commit.pre`).toBe('verify');
     }
   });
 

@@ -5,7 +5,7 @@ Last updated: 2026-12-31
 ## Repository / Branch
 
 - **Branch:** `m4-fixes` from `main` @ `2c2f62c`; audit-fixes round
-  T1–T7 in progress (T1 privacy @ `ae3879a`, T2 trust location @ `b063971`, T3 bounded glob @ `9e7511c`, T4 staged/worktree path list @ `e6c45f9`, T5 v2.7.0 capability confidence completed; T6 pending).
+  T1–T7 in progress (T1 privacy @ `ae3879a`, T2 trust location @ `b063971`, T3 bounded glob @ `9e7511c`, T4 staged/worktree path list @ `e6c45f9`, T5 v2.7.0 capability confidence @ `b3c93a4`, T6 errata E7/E8 + explicit tests completed; T7/docs done, final gate/push pending).
 - **Main:** `main` @ `2c2f62c` (tag `m4` @ `51e7d64`), pushed.
 - **Base:** `main` previously @ `10fe3f4` (tag `m3`)
 - **M4 commits merged into `main`:** `504fc21` (Guard v1 implementation),
@@ -13,7 +13,7 @@ Last updated: 2026-12-31
   (final M4 hashes), `1afe425` (pre-acceptance hardening code/tests), `1da1d8a`
   (errata consolidation), `7c81982` (M3 manual acceptance docs), `51e7d64`
   (`docs: spec errata rev 1.5`, tag `m4`).
-- **Working tree:** clean on `m4-fixes`; T1–T5 committed, T6–T7 pending.
+- **Working tree:** clean on `m4-fixes`; T1–T6 committed, final gate/push pending.
   No merge/tag planned for `m4-fixes` (push branch only).
 
 ## Milestone State
@@ -92,4 +92,4 @@ full pipeline p50 145.60 ms.
 
 ## Next Action
 
-- M1-10 conformance is complete (T4) and T5 capability confidence is complete; next T6 (errata E7/E8 + explicit tests) then gate/push.
+- T6 errata E7/E8 + explicit tests are complete; next final six-command gate, mutation table, matrix/VALIDATION/SSOT updates and push `m4-fixes`.

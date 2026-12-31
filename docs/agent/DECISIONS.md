@@ -16,7 +16,7 @@ scope are tracked in `docs/UNRESOLVED.md`.
 | `0004` | M2 verification engine | Accepted/complete | Config, runner, evidence, reuse, gate, trust, pre-commit |
 | `0005` | M3 OpenCode-first hook path | Accepted; implementation notes Phases A–E appended | Adapter, bootstrap, pipeline, plugin, doctor, bench |
 | `0006` | M4 Guard v1 | Accepted; implementation notes Phases A–D appended | Rules/parser, trust/tamper/shortcuts, pre-tool plugin, live canary, truth, `policy test` |
-| `0007` | M4 audit fixes (T1–T7) | Accepted (in progress) | T1 privacy, T2 trust location, T3 bounded glob, T4 snapshot carrier, T5 capabilities confidence, T6 errata/tests, T7 backlog |
+| `0007` | M4 audit fixes (T1–T7) | Accepted (in progress) | T1 privacy, T2 trust location, T3 bounded glob, T4 snapshot carrier, T5 capabilities confidence, T6 errata E7/E8 + tests, T7 backlog |
 
 ADR-0005 D1–D10 summarize M3 decisions: OpenCode first; no
 `tool.execute.before` in M3; one self-contained `in-process-plugin` with

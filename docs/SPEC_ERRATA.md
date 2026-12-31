@@ -7,7 +7,8 @@ exact replacement text applied by the maintainer.
 
 Revision 1.4 applied the M1-05, M1-06 and M1-08 changes (E1–E3). Revision 1.5
 applied the M1-10, M4-01 and M4-04/M3-01 changes (E4–E6). Entries are kept for a
-complete audit trail and marked **applied**.
+complete audit trail and marked **applied**. E7 and E8 are **proposed**
+(2026-12-31, `m4-fixes` T6) and not applied to the frozen spec.
 
 ## E1 — M1-05: §7.2 `core.hooksPath=/dev/null`
 
@@ -200,6 +201,88 @@ The existing prose at line 485 ("otherwise `'differs'` (unstaged edits **or** fi
 
 ```md
 | Agents | OpenCode (Milestone 3; V2 plugin API observed on v2.6.6/v2.7.0, M4 pre-tool canary verified on v2.7.0); Claude Code moved to a later adapter; one second agent chosen by experiment (Milestone 5); Git `pre-commit` hook. |
+```
+
+## E7 — macOS liveness prose vs ESRCH-dead (§6.4.2, §18.1 limitation 12, Appendix A)
+
+- **UNRESOLVED id:** `M4-FIX-E7` (audit T6)
+- **Sections:** `§6.4.2 Liveness classification` paragraph after table; `§18.1 Known limitations` limitation 12 final bullet; `Appendix A — Frozen decisions` lock bullet.
+- **Classification:** Spec prose inconsistency (the §6.4.2 table, §6.4.6 (A1) and the implementation already treat `ESRCH` as `dead` on every platform).
+- **Status:** **Proposed** — not applied to frozen `PROJECT_SPEC.md` (requires maintainer authorization). Implementation and tests already follow E7 (`src/store/process.ts`; `test/store/liveness.test.ts` E7/T6 test, which runs on Linux via injected readers).
+- **Resolution:** `kill(pid, 0)` returning `ESRCH` means the owner is `dead` on every platform, macOS included (`P`: takeover; `M`: fail `lock-mutex-blocked`, never taken over). The macOS `ps` identity check (E5 experiment) only confirms liveness (`live`) or reports `ambiguous` when the PID was reused or the identity differs/unreadable; it never yields `pid-reused`. A macOS owner with a reused PID or unreadable identity is `ambiguous`, is never taken over automatically, and needs `log unlock`.
+
+### E7.1 §6.4.2 paragraph after the liveness table
+
+- **Exact current text** (Revision 1.5, line 300):
+
+```md
+Identity is read from `/proc` on Linux; on macOS with `ps`, spawned only on the contended path. Unsupported platforms yield `ambiguous`. The macOS strategy is an **experiment** (E5): it may only *confirm* liveness, never declare an owner dead. A crashed macOS owner therefore needs `log unlock`. Acquisition timeout in hook context: 250 ms with jitter (CLI commands: 5 s); while waiting, a contender re-inspects about every 10–50 ms.
+```
+
+- **Exact replacement text**:
+
+```md
+Identity is read from `/proc` on Linux; on macOS with `ps`, spawned only on the contended path. Unsupported platforms yield `ambiguous`. `kill(pid, 0)` returning `ESRCH` means the owner is `dead` on every platform, macOS included. The macOS identity check is an **experiment** (E5): it may only *confirm* liveness (matching within 5 s → `live`; differing or unreadable → `ambiguous`) and never yields `pid-reused`. A macOS owner whose PID was reused or whose identity cannot be read is therefore `ambiguous` and needs `log unlock`; it is never taken over automatically. Acquisition timeout in hook context: 250 ms with jitter (CLI commands: 5 s); while waiting, a contender re-inspects about every 10–50 ms.
+```
+
+### E7.2 §18.1 limitation 12 final bullet
+
+- **Exact current text** (Revision 1.5, line 1127):
+
+```md
+    - Zombie owners count as live. On macOS an owner that crashed (PID reused or not) is never taken over automatically: it needs `log unlock`. Linux owners with an unreadable `/proc` identity are likewise `ambiguous`.
+```
+
+- **Exact replacement text**:
+
+```md
+    - Zombie owners count as live. `kill(pid, 0)` returning `ESRCH` means the owner is `dead` on every platform, macOS included (`P`: takeover; `M`: `lock-mutex-blocked`, never taken over). On macOS, a reused PID or an unreadable/unparseable `ps` identity is `ambiguous` and is never taken over automatically: it needs `log unlock`. Linux owners with an unreadable `/proc` identity are likewise `ambiguous`.
+```
+
+### E7.3 Appendix A lock bullet
+
+- **Exact current text** (Revision 1.5, line 1156):
+
+```md
+- Chained JSONL streams (per session, segments on quarantine), strict canonical JSON, spill rule, hand-written lock with atomic rename creation, liveness-based (never age-based) a mutex serializing every creation and takeover of the lock path, takeover only for `dead`/`pid-reused` owners with exact-instance revalidation, post-move verification, ownership verification after acquisition and around append and release, acquisition failure when ownership is live, foreign or ambiguous or cannot be established, a filesystem probe that aborts all acquisitions when the semantics are missing, no `pid-reused` on macOS in V1, and a mutual-exclusion guarantee stated as conditional on §6.4.6, no two locks at once, tail truncation under lock, quarantine for complete-invalid lines, explicit idempotent repair, no HMAC on the log.
+```
+
+- **Exact replacement text**:
+
+```md
+- Chained JSONL streams (per session, segments on quarantine), strict canonical JSON, spill rule, hand-written lock with atomic rename creation, liveness-based (never age-based) a mutex serializing every creation and takeover of the lock path, takeover only for `dead`/`pid-reused` owners with exact-instance revalidation, post-move verification, ownership verification after acquisition and around append and release, acquisition failure when ownership is live, foreign or ambiguous or cannot be established, a filesystem probe that aborts all acquisitions when the semantics are missing, `ESRCH` means `dead` on every platform and no `pid-reused` on macOS in V1, and a mutual-exclusion guarantee stated as conditional on §6.4.6, no two locks at once, tail truncation under lock, quarantine for complete-invalid lines, explicit idempotent repair, no HMAC on the log.
+```
+
+## E8 — §12.3 commit.pre failure direction (unverified blocks; verify crash denies)
+
+- **UNRESOLVED id:** `M4-FIX-E8` (audit T6)
+- **Section:** `§12.3 Failure policy (module owner and deterministic outcome)`
+- **Classification:** Failure-policy clarification note.
+- **Status:** **Proposed** — not applied to frozen `PROJECT_SPEC.md`. Implementation and tests already follow E8 (`src/pipeline/pipeline.ts`; `test/pipeline/pipeline.test.ts` E8/T6 test).
+- **Resolution:** At `commit.pre`, an `unverified` verify result blocks the commit (the verify CLI exits 20 for `unverified`, e.g. `agentkit verify --tier commit`; the Git pre-commit hook denies). A verify-module crash, timeout or invalid output contributes `unverified` and denies the commit (`verify-unavailable`).
+
+### E8.1 Failure table row
+
+- **Exact current text** (Revision 1.5, line 846):
+
+```md
+| Verify module crash | pipeline wrapper | pipeline | contributes `unverified` |
+```
+
+- **Exact replacement text**:
+
+```md
+| Verify module crash | pipeline wrapper | pipeline | contributes `unverified`; at `commit.pre` it denies the commit (`verify-unavailable`) |
+```
+
+### E8.2 Note after the §12.3 failure table
+
+- **Exact current text** (Revision 1.5): *(no such note; the table has no paragraph after it before §12.4)*
+
+- **Exact replacement text**:
+
+```md
+At `commit.pre`, an `unverified` verify result blocks the commit (the verify CLI exits 20 for `unverified`, e.g. `agentkit verify --tier commit`; the Git pre-commit hook denies). A verify-module crash, timeout or invalid output contributes `unverified` and denies the commit (`verify-unavailable`).
 ```
 
 ## Implementation notes not proposed errata

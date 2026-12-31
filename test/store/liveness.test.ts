@@ -361,6 +361,30 @@ describe('ownerLiveness classification table (spec §6.4.2)', () => {
 });
 
 describe('darwin liveness safety — never pid-reused (spec §6.4.2; injected readers)', () => {
+  it('E7/T6: darwin ESRCH is dead via injected readers (runs on Linux)', () => {
+    let identityReads = 0;
+    const macOwner = owner({
+      pidNs: undefined,
+      identity: { kind: 'darwin', startMs: 1_000_000 },
+    });
+    const result = ownerLiveness(
+      macOwner,
+      readers({
+        platform: () => 'darwin',
+        self: () => ({ pid: 1, host: 'host-a', platform: 'darwin' }),
+        kill0: () => 'esrch',
+        readIdentity: () => {
+          identityReads += 1;
+          return null;
+        },
+      }),
+    );
+    expect(result).toBe('dead');
+    expect(result).not.toBe('pid-reused');
+    expect(result).not.toBe('ambiguous');
+    expect(identityReads).toBe(0);
+  });
+
   it('mismatched identity, unreadable ps output and exit between checks are ambiguous, never pid-reused', () => {
     const self = { pid: 1, host: 'host-a', platform: 'darwin' as const };
     const macOwner = owner({

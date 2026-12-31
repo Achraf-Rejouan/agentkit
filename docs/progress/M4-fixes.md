@@ -10,7 +10,7 @@ test-first from spec text, mutations, six Linux gates, docs; no merge/tag.
 - [x] T3 Bounded glob matching + config caps
 - [x] T4 Staged vs worktree path-list carrier (`true | { differs: string[] }`)
 - [x] T5 Capabilities on OpenCode 2.7.0 (observed only where observed)
-- [ ] T6 Errata E7/E8 (docs only for spec) + explicit tests
+- [x] T6 Errata E7/E8 (docs only for spec) + explicit tests
 - [ ] T7 Backlog docs
 - [ ] GATE: six Linux commands, mutation table, SSOT, push `m4-fixes`
 
@@ -95,3 +95,21 @@ test-first from spec text, mutations, six Linux gates, docs; no merge/tag.
 - Mutations (isolated, restored): T5-M1 mark all versions observed — caught
   by 3 tests; T5-M2 mark unobserved `session.created` observed — caught by 3
   tests.
+
+## T6 — Errata E7/E8 + explicit tests (§6.4.2, §18.1, Appendix A, §12.3)
+
+- Added `docs/SPEC_ERRATA.md` E7 with exact current/replacement text for
+  §6.4.2 paragraph after table, §18.1 limitation 12 bullet and Appendix A lock
+  bullet: ESRCH means dead on every platform; macOS identity confirms only
+  `live`/`ambiguous`, never `pid-reused`; reused-PID/unreadable identity stays
+  `ambiguous` and needs `log unlock`.
+- Added E8 with §12.3 failure-table row and post-table note: at `commit.pre`
+  an unverified result blocks the commit (verify CLI exit 20) and a
+  verify-module crash/timeout/invalid output contributes `unverified` and
+  denies (`verify-unavailable`). Spec file untouched; entries marked Proposed.
+- Explicit tests: `test/store/liveness.test.ts` E7/T6 (darwin ESRCH is dead
+  via injected readers, runs on Linux, identity reader not called);
+  `test/pipeline/pipeline.test.ts` E8/T6 (verify module failures deny at
+  `commit.pre`).
+- Mutations (isolated, restored): T6-M1 darwin ESRCH → ambiguous — caught by
+  liveness tests; T6-M2 remove `commit.pre` deny override — caught by E8/T6.

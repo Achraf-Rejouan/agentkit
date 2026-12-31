@@ -94,6 +94,21 @@ remains frozen; spec errata are recorded only in `docs/SPEC_ERRATA.md`.
   (treat all versions observed) and T5-M2 (mark unobserved `session.created`
   observed) both caught.
 
+### T6 — Errata E7/E8 (docs only for spec) and explicit tests
+
+- Errata E7 (`docs/SPEC_ERRATA.md`) fixes the macOS liveness prose in §6.4.2,
+  §18.1 limitation 12 and Appendix A: `ESRCH` means `dead` on every platform;
+  macOS identity only confirms `live` and never yields `pid-reused`; a reused
+  PID or unreadable identity is `ambiguous` and needs `log unlock`.
+- Errata E8 notes in §12.3 that at `commit.pre` an `unverified` result blocks
+  the commit (verify CLI exit 20) and a verify-module crash contributes
+  `unverified` and denies (`verify-unavailable`).
+- `PROJECT_SPEC.md` was not edited; both entries are marked **Proposed**.
+- Explicit tests: `test/store/liveness.test.ts` E7/T6 darwin `ESRCH` → `dead`
+  via injected readers (runs on Linux, no identity read) and
+  `test/pipeline/pipeline.test.ts` E8/T6 verify-module crash at `commit.pre`
+  denies the commit.
+
 ## Open sections
 
-T6–T7 decisions are appended below as those tasks land.
+T7 decision is appended below.
