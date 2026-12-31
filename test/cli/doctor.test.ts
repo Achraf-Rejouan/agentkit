@@ -87,6 +87,37 @@ function lineWith(lines: readonly string[], prefix: string): string {
 }
 
 describe('agentkit doctor (M3-AD-9/16, M3-FFP-6, M3-R-1)', () => {
+  it('doctor shows capability confidence per installed OpenCode version (2.6.6/2.7.0 observed, unrecorded assumed)', async () => {
+    const fx = makeCliFixture('doctor-version-confidence-', {
+      files: { '.agentkit/config.yml': ONLY_PASS },
+    });
+    fx.env.XDG_CONFIG_HOME = path.join(fx.root, 'xdg-config');
+    for (const version of ['2.6.6', '2.7.0']) {
+      const result = runCli(fx, ['doctor'], {
+        pathPrepend: fakeOpencodeShim(version),
+      });
+      expect(result.status, result.stderr).toBe(0);
+      const line = lineWith(result.stdout.split('\n'), 'enforcement plan:');
+      expect(line).toContain(`version=${version}`);
+      expect(line).toContain('pre-tool-gate=configured (block, confidence=observed)');
+      expect(line).toContain('edit-feedback=feedback (inject-context, confidence=observed)');
+      expect(line).toContain(
+        'completion-gate=feedback-retry (soft; git pre-commit is the hard backstop, confidence=observed)',
+      );
+      expect(line).toContain('session-observe=notify-only (confidence=assumed)');
+    }
+    const unrecorded = runCli(fx, ['doctor'], {
+      pathPrepend: fakeOpencodeShim('2.7.1'),
+    });
+    expect(unrecorded.status, unrecorded.stderr).toBe(0);
+    const line = lineWith(unrecorded.stdout.split('\n'), 'enforcement plan:');
+    expect(line).toContain('version=2.7.1');
+    expect(line).not.toContain('confidence=observed');
+    expect(line).toContain('pre-tool-gate=configured (block, confidence=assumed)');
+    expect(line).toContain('edit-feedback=feedback (inject-context, confidence=assumed)');
+    expect(line).toContain('session-observe=notify-only (confidence=assumed)');
+  });
+
   it('doctor sections and all-configured-only/unknown truth table without canary', async () => {
     const fx = makeCliFixture('doctor-sections-', {
       files: { '.agentkit/config.yml': ONLY_PASS },

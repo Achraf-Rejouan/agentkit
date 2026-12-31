@@ -76,6 +76,24 @@ remains frozen; spec errata are recorded only in `docs/SPEC_ERRATA.md`.
 - Pinned by schema, snapshot cap/exact-path, report, CLI and pre-commit
   integration tests.
 
+### T5 — OpenCode 2.7.0 capability confidence (§11.2, §11.5, §15.2)
+
+- `opencodeCapabilities` marks exactly the three hooks recorded on OpenCode
+  `2.7.0` in `docs/M3-manual-acceptance.md` as `observed`: pre-tool block
+  (`tool.execute.before`, live canary), edit feedback (`tool.execute.after`,
+  U1), completion feedback-retry (`experimental.idle`, U2). `2.6.6` keeps its
+  three recorder-backed `observed` hooks; `session.created` and all
+  unrecorded versions stay `assumed` (`versionRange=*` for unrecorded).
+- `EnforcementPoint` gains an additive optional `confidence`; the planner
+  carries each event's confidence into chosen/alternative points per version.
+- `doctor` builds its enforcement plan line from the detected installed
+  version and prints `version=...` plus `confidence=observed|assumed` for each
+  planned intent.
+- Pinned by adapter, planner and doctor per-version tests (2.6.6/2.7.0
+  observed hooks; unrecorded version 2.7.1 all assumed). Mutations T5-M1
+  (treat all versions observed) and T5-M2 (mark unobserved `session.created`
+  observed) both caught.
+
 ## Open sections
 
-T5–T7 decisions are appended below as those tasks land.
+T6–T7 decisions are appended below as those tasks land.

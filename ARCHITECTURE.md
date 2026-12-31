@@ -128,12 +128,14 @@ Key rules enforced by `depcheck` and tests:
 An adapter supplies:
 
 - `capabilities(env)`: honest `observed` / `assumed` / `documented`
-  confidence; OpenCode v2.6.6 marks only recorder-proved
-  `tool.execute.after` and `experimental.idle` as `observed`, assumes
-  `session.created`, omits `file.edited`. M4 declares `tool.pre`
+  confidence; OpenCode `2.6.6` and `2.7.0` mark exactly the recorded
+  `tool.execute.before`, `tool.execute.after` and `experimental.idle` hooks
+  as `observed`, assume `session.created`, omit `file.edited`, and keep every
+  unrecorded version `assumed`. M4 declares `tool.pre`
   (`tool.execute.before`, block/fail-closed) but marks it `verified` only
   with a matching persisted BlockStatus; otherwise the planner reports
-  `configured`.
+  `configured`. The planner carries per-version `confidence` and `doctor`
+  prints it for the detected version.
 - `parse(raw, ctx)` / `respond(decision, ctx)`: pure wire normalization and
   native response mapping; malformed input never throws.
 - static `fallback`: event classes, block exit code, low-risk tool list, and

@@ -127,6 +127,8 @@ export const enforcementPointSchema = z.strictObject({
   native: z.string().optional(),
   strength: strengthSchema,
   verified: z.boolean(),
+  /** Additive M4-fixes field: event support confidence for this version. */
+  confidence: z.enum(['documented', 'observed', 'assumed']).optional(),
 });
 
 export const plannedIntentSchema = z.strictObject({

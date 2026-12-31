@@ -214,7 +214,7 @@ describe('golden plans per capability fixture; effective never above best availa
       repoDir: '/repo',
       env: {},
       platform: 'linux',
-      agentVersion: '2.7.0',
+      agentVersion: '2.7.1',
     });
     expect(capsHash(observed)).not.toBe(capsHash(assumed));
     expect(plan(INTS, observed).capsHash).not.toBe(plan(INTS, assumed).capsHash);
@@ -233,6 +233,30 @@ describe('golden plans per capability fixture; effective never above best availa
     const failed = failedPlan([{ id: 'edit', kind: 'edit-feedback' }], 'opencode');
     expect(failed.intents[0]).toMatchObject({ effective: 'none', gaps: ['planner failure'] });
   });
+  it('planner exposes per-version confidence (2.6.6/2.7.0 observed hooks; unrecorded assumed)', async () => {
+    const env = {
+      homeDir: '/home/test',
+      repoDir: '/repo',
+      env: {},
+      platform: 'linux' as const,
+    };
+    for (const version of ['2.6.6', '2.7.0']) {
+      const caps = await opencodeCapabilities({ ...env, agentVersion: version });
+      const planned = plan(INTS, caps);
+      const byId = Object.fromEntries(planned.intents.map((i) => [i.intent, i]));
+      expect(byId.pre?.chosen?.confidence, version).toBe('observed');
+      expect(byId.edit?.chosen?.confidence, version).toBe('observed');
+      expect(byId.done?.chosen?.confidence, version).toBe('observed');
+      expect(byId.observe?.chosen?.confidence, version).toBe('assumed');
+    }
+    const unrecorded = await opencodeCapabilities({ ...env, agentVersion: '2.7.1' });
+    const plannedUnrecorded = plan(INTS, unrecorded);
+    for (const id of ['pre', 'edit', 'done', 'observe']) {
+      const chosen = plannedUnrecorded.intents.find((i) => i.intent === id)?.chosen;
+      expect(chosen?.confidence, id).toBe('assumed');
+    }
+  });
+
   it('opencode pre-tool configured until BlockStatus verified; verified block status yields blocking', async () => {
     const unverified = await opencodeCapabilities({
       homeDir: '/home/test',

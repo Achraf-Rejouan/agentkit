@@ -18,7 +18,7 @@ unmerged per instructions.
 |---|---|---|---|---|---|
 | `M4` | done | current session | `m4-guard` / repo root | `src/modules/guard/**`, `src/modules/doctor*.ts`, `src/pipeline/**`, `src/hook/**`, `src/adapters/opencode/**`, `src/schema/**`, `src/store/git.ts`, `src/cli.ts`, `docs/adr/0006-m4-guard.md`, `docs/progress/M4*`, `docs/M4-manual-acceptance.md`, `docs/SPEC_ERRATA.md`, tests | Guard v1 per D1–D7; matrix all `done`; 19/19 mutations caught (12 original + 7 follow-up); real canary verified OpenCode 2.7.0; commits `504fc21`, `a1ea238`, `45d5342`, `4ea56ef`, `1afe425` + follow-up docs commit on `m4-guard` |
 | `M4-HARDEN` | done | current session | `m4-guard` / repo root | `src/store/git.ts`, `test/store/git.test.ts`, `test/integration/m4-u4.test.ts`, `test/modules/guard/shortcuts.test.ts`, `docs/SPEC_ERRATA.md`, docs | Cat-file oid 40/64 pre-spawn validation and option/non-blob/oid refusal; whole-store shortcut privacy grep; 7/7 follow-up mutations caught; errata consolidated; 76 files / 580 tests green (`1afe425`) |
-| `M4-FIXES` | in-progress | current session | `m4-fixes` / repo root | T1–T7: `src/adapters/opencode/**`, `src/schema/**`, `src/pipeline/**`, `src/modules/**`, `src/store/**`, `src/cli.ts`, tests, `docs/**` | Audit-fixes round: T1–T4 done: privacy, trust location, bounded glob, staged/worktree path list (ADR-0007 T1–T4); T5–T7 pending |
+| `M4-FIXES` | in-progress | current session | `m4-fixes` / repo root | T1–T7: `src/adapters/opencode/**`, `src/schema/**`, `src/pipeline/**`, `src/modules/**`, `src/store/**`, `src/cli.ts`, tests, `docs/**` | Audit-fixes round: T1–T5 done: privacy, trust location, bounded glob, staged/worktree path list, 2.7.0 capability confidence (ADR-0007 T1–T5); T6 pending (T7 docs done) |
 
 ## Backlog / Follow-ups
 
@@ -29,7 +29,7 @@ unmerged per instructions.
 | `M1-10-CONFORM` | done | current session | implement `stagedMatchesWorktree: true | { differs: string[] }` (≤ 20) in schema/snapshot/report/tests | Closed by M4-FIXES T4: schema/snapshot/report/CLI/pre-commit tests + mutations caught (ADR-0007 T4) |
 | `M4-FIX-PM-SCRIPTS` | todo | unassigned | Guard one-level inspection of package-manager script bodies (post-V1) | Post-V1 backlog; recorded by M4-FIXES T7 |
 | `M4-FIX-TRUST-TTY` | won't-fix | unassigned | Trust-append TTY enforcement in library | Same-user limitation; CLI enforces TTY, library does not and will not; recorded by M4-FIXES T7 |
-| `M3-MANUAL` | done | 2026-12-30 docs session | real OpenCode with generated plugin | Observed on OpenCode `v2.7.0` with scripted local mock provider: U1 edit feedback + U2 bounded completion re-prompt; `docs/M3-manual-acceptance.md`; M3-03 closed; capability table still v2.6.6-only (`M4-04`) |
+| `M3-MANUAL` | done | 2026-12-30 docs session | real OpenCode with generated plugin | Observed on OpenCode `v2.7.0` with scripted local mock provider: U1 edit feedback + U2 bounded completion re-prompt; `docs/M3-manual-acceptance.md`; M3-03 closed; capability table updated for observed v2.7.0 hooks and M4-04 closed by M4-FIXES T5 |
 
 ## Completed Tasks (Reference)
 

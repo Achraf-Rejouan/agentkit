@@ -16,7 +16,7 @@ scope are tracked in `docs/UNRESOLVED.md`.
 | `0004` | M2 verification engine | Accepted/complete | Config, runner, evidence, reuse, gate, trust, pre-commit |
 | `0005` | M3 OpenCode-first hook path | Accepted; implementation notes Phases A–E appended | Adapter, bootstrap, pipeline, plugin, doctor, bench |
 | `0006` | M4 Guard v1 | Accepted; implementation notes Phases A–D appended | Rules/parser, trust/tamper/shortcuts, pre-tool plugin, live canary, truth, `policy test` |
-| `0007` | M4 audit fixes (T1–T7) | Accepted (in progress) | Privacy, trust location, bounded glob, snapshot carrier, capabilities, errata, backlog |
+| `0007` | M4 audit fixes (T1–T7) | Accepted (in progress) | T1 privacy, T2 trust location, T3 bounded glob, T4 snapshot carrier, T5 capabilities confidence, T6 errata/tests, T7 backlog |
 
 ADR-0005 D1–D10 summarize M3 decisions: OpenCode first; no
 `tool.execute.before` in M3; one self-contained `in-process-plugin` with
@@ -62,8 +62,9 @@ See `docs/UNRESOLVED.md` for full text:
 - `M2-01` selection method `full` only in M2/M3 (non-blocking open).
 - `M2-02` loop control consumer wired in M3 hook pipeline; standalone CLI is
   still one-shot.
-- `M3-01` OpenCode recorder gaps: no `file.edited`; `session.created` assumed;
-  2.6.6-only `observed` capabilities for edit/completion.
+- `M3-01` closed by T5: OpenCode recorder gaps documented (`file.edited`
+  omitted, `session.created` assumed); `2.6.6` and `2.7.0` observed for exactly
+  the three recorded hooks.
 - `M3-02` closed in M4: `doctor --live` / `--print-anchor` implemented.
 - `M3-03` closed: real OpenCode v2.7.0 manual acceptance observed edit
   feedback and bounded completion re-prompt (scripted local provider;
@@ -73,9 +74,10 @@ See `docs/UNRESOLVED.md` for full text:
   lowercase-hex oid and refused options/filters/textconv/tree/commit/tag.
 - `M4-02` closed: additive schema fields documented/implemented.
 - `M4-03` closed/observed: real canary verified OpenCode v2.7.0.
-- `M4-04` open for capability confidence: pre-tool verified and M3 manual
-  acceptance recorded on v2.7.0; committed fixtures/code capability table
-  remain conservatively v2.6.6-only. E6 wording applied in Revision 1.5.
+- `M4-04` closed by T5: pre-tool verified and M3 manual acceptance recorded
+  on v2.7.0; code capability table marks those three hooks observed for
+  `2.6.6`/`2.7.0` with per-version doctor/planner confidence. E6 wording
+  applied in Revision 1.5.
 - `M1-10` spec erratum E4 (`stagedMatchesWorktree` path-list carrier) applied
   in Revision 1.5; implementation follow-up remains because code still emits
   `true | 'differs'` without paths. M1-05/M1-06/M1-08 are applied errata

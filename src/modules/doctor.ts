@@ -1,7 +1,9 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { AdapterEnv, Opts } from '../schema/adapters.js';
+import type { AdapterCapabilities, AdapterEnv, Intent, Opts } from '../schema/adapters.js';
+import { opencodeCapabilities } from '../adapters/opencode/capabilities.js';
+import { plan } from '../pipeline/planner.js';
 import { computeBlockStatus, formatTruthTable, type TruthRow } from '../pipeline/truth.js';
 import {
   opencodeAdapter,
@@ -180,6 +182,32 @@ function leftoverLockDirs(dirs: readonly string[]): string[] {
   return leftovers.sort();
 }
 
+const DOCTOR_INTENTS: readonly Intent[] = [
+  { id: 'pre-tool-gate', kind: 'pre-tool-gate' },
+  { id: 'edit-feedback', kind: 'edit-feedback' },
+  { id: 'completion-gate', kind: 'completion-gate' },
+  { id: 'session-observe', kind: 'session-observe' },
+];
+
+function enforcementPlanLine(
+  version: string | undefined,
+  caps: AdapterCapabilities,
+): string {
+  const planned = plan(DOCTOR_INTENTS, caps);
+  const choose = (id: string) => planned.intents.find((intent) => intent.intent === id);
+  const conf = (id: string) => choose(id)?.chosen?.confidence ?? 'assumed';
+  const pre = choose('pre-tool-gate')?.effective ?? 'none';
+  const edit = choose('edit-feedback')?.effective ?? 'none';
+  const observe = choose('session-observe')?.effective ?? 'none';
+  return [
+    `enforcement plan: agent=opencode version=${version ?? 'unknown'}`,
+    `pre-tool-gate=${pre} (block, confidence=${conf('pre-tool-gate')})`,
+    `edit-feedback=${edit} (inject-context, confidence=${conf('edit-feedback')})`,
+    `completion-gate=feedback-retry (soft; git pre-commit is the hard backstop, confidence=${conf('completion-gate')})`,
+    `session-observe=${observe === 'advisory' ? 'notify-only' : observe} (confidence=${conf('session-observe')})`,
+  ].join('; ');
+}
+
 export async function collectDoctorLines(options: DoctorOptions): Promise<string[]> {
   const env = options.env ?? process.env;
   const platform = options.platform ?? process.platform;
@@ -197,10 +225,13 @@ export async function collectDoctorLines(options: DoctorOptions): Promise<string
     now,
   };
 
+  const probe = await opencodeAdapter.probe(adapterEnv);
+  const caps = await opencodeCapabilities({
+    ...adapterEnv,
+    ...(probe.version !== undefined ? { agentVersion: probe.version } : {}),
+  });
   lines.push('doctor:');
-  lines.push(
-    'enforcement plan: edit-feedback=feedback (inject-context, observed on 2.6.6); completion-gate=feedback-retry (soft; git pre-commit is the hard backstop); session-observe=notify-only (assumed)',
-  );
+  lines.push(enforcementPlanLine(probe.version, caps));
   lines.push('labels:');
   lines.push('  evaluated: allowed');
   lines.push('  evaluated: denied');
@@ -266,7 +297,6 @@ export async function collectDoctorLines(options: DoctorOptions): Promise<string
     flags.push('launch-failure-fail-open');
   }
 
-  const probe = await opencodeAdapter.probe(adapterEnv);
   lines.push(
     `probe opencode: installed=${probe.installed ? 'yes' : 'no'} ok=${probe.ok ? 'yes' : 'no'} version=${probe.version ?? 'unknown'}${probe.detail !== undefined ? ` detail=${probe.detail}` : ''}`,
   );

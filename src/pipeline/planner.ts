@@ -84,6 +84,7 @@ function pointForEvent(
       native: event.native,
       strength: 'configured',
       verified: false,
+      confidence: event.confidence,
     };
   }
   return {
@@ -91,6 +92,7 @@ function pointForEvent(
     native: event.native,
     strength: base,
     verified: base === 'blocking' && event.verified === true,
+    confidence: event.confidence,
   };
 }
 

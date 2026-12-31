@@ -4,21 +4,27 @@ import type {
 } from '../../schema/adapters.js';
 import type { AdapterEnv } from '../../schema/adapters.js';
 
-/** The only OpenCode version with probe-backed observations (Phase 0). */
+/** OpenCode versions with probe/acceptance-backed observations. */
 export const OPENCODE_OBSERVED_VERSION = '2.6.6';
+export const OPENCODE_OBSERVED_VERSIONS = ['2.6.6', '2.7.0'] as const;
 
 /**
  * Honest capabilities (spec §11.2, §11.5, §15.2 "Adapters"):
- * only v2.6.6 has observed evidence for `tool.execute.after` (P3 edit
- * feedback) and the idle hook completion re-prompt (P2). `session.created`
- * observe is assumed (never observed in the recording). M4 subscribes
- * pre-tool blocking (`execute.before`, P1) but marks `tool.pre` verified only
- * when a persisted BlockStatus verifies the block signal for the installed
- * version; otherwise the planner reports it as `configured`.
+ * v2.6.6 has probe-backed evidence for `tool.execute.before` (P1),
+ * `tool.execute.after` (P3 edit feedback) and the idle hook completion
+ * re-prompt (P2). v2.7.0 has recorded acceptance evidence for exactly the
+ * same three hooks: live-canary pre-tool block, U1 edit feedback, and U2
+ * bounded completion feedback-retry. `session.created` observe is assumed
+ * (never observed in either run). Every unrecorded version is assumed; M4
+ * additionally marks `tool.pre` verified only when a persisted BlockStatus
+ * verifies the block signal for the installed version; otherwise the planner
+ * reports it as `configured`.
  */
 export async function opencodeCapabilities(env: AdapterEnv): Promise<AdapterCapabilities> {
   const version = env.agentVersion;
-  const observed = version === OPENCODE_OBSERVED_VERSION;
+  const observed =
+    version !== undefined &&
+    (OPENCODE_OBSERVED_VERSIONS as readonly string[]).includes(version);
   const confidence = observed ? 'observed' : 'assumed';
   const preToolVerified =
     env.blockStatus?.truth === 'verified' &&
@@ -63,7 +69,7 @@ export async function opencodeCapabilities(env: AdapterEnv): Promise<AdapterCapa
   ];
   return {
     agent: 'opencode',
-    versionRange: observed ? OPENCODE_OBSERVED_VERSION : '*',
+    versionRange: observed && version !== undefined ? version : '*',
     events,
     trust: 'fingerprint',
     configScopes: ['user', 'project'],

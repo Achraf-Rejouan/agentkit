@@ -229,13 +229,43 @@ describe('opencode adapter', () => {
     });
     expect(observed.events.some((event) => event.kind === 'file.edited')).toBe(false);
 
-    for (const version of [undefined, '2.6.5', '2.7.0', '3.0.0']) {
+    // v2.7.0 observed exactly the three hooks recorded during manual
+    // acceptance (pre-tool block canary, U1 edit feedback, U2 completion
+    // feedback-retry); session.start stays assumed.
+    const observed270 = await opencodeCapabilities({
+      ...baseEnv,
+      agentVersion: '2.7.0',
+    });
+    expect(observed270.versionRange).toBe('2.7.0');
+    expect(
+      observed270.events
+        .filter((event) => event.confidence === 'observed')
+        .map((event) => event.native)
+        .sort(),
+    ).toEqual(['experimental.idle', 'tool.execute.after', 'tool.execute.before']);
+    expect(observed270.events.find((event) => event.native === 'tool.execute.before')).toMatchObject({
+      confidence: 'observed',
+      effects: ['block'],
+    });
+    expect(observed270.events.find((event) => event.native === 'experimental.idle')).toMatchObject({
+      confidence: 'observed',
+      effects: ['feedback-retry'],
+    });
+    expect(observed270.events.find((event) => event.native === 'session.created')).toMatchObject({
+      confidence: 'assumed',
+    });
+
+    // Unrecorded versions stay entirely assumed (no observed widening).
+    for (const version of [undefined, '2.6.5', '2.7.1', '3.0.0']) {
       const other = await opencodeCapabilities({ ...baseEnv, agentVersion: version });
       expect(other.versionRange).toBe('*');
+      expect(other.events.every((event) => event.confidence === 'assumed')).toBe(true);
       const after = other.events.find((event) => event.native === 'tool.execute.after');
       expect(after?.confidence).toBe('assumed');
       const idle = other.events.find((event) => event.native === 'experimental.idle');
       expect(idle?.confidence).toBe('assumed');
+      const pre = other.events.find((event) => event.native === 'tool.execute.before');
+      expect(pre?.confidence).toBe('assumed');
     }
 
     expect(opencodeFallback.agent).toBe('opencode');

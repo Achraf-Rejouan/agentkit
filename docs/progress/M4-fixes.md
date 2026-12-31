@@ -9,7 +9,7 @@ test-first from spec text, mutations, six Linux gates, docs; no merge/tag.
 - [x] T2 Trust location: user-level `layout.trustStreamPath`, no migration
 - [x] T3 Bounded glob matching + config caps
 - [x] T4 Staged vs worktree path-list carrier (`true | { differs: string[] }`)
-- [ ] T5 Capabilities on OpenCode 2.7.0 (observed only where observed)
+- [x] T5 Capabilities on OpenCode 2.7.0 (observed only where observed)
 - [ ] T6 Errata E7/E8 (docs only for spec) + explicit tests
 - [ ] T7 Backlog docs
 - [ ] GATE: six Linux commands, mutation table, SSOT, push `m4-fixes`
@@ -78,3 +78,20 @@ test-first from spec text, mutations, six Linux gates, docs; no merge/tag.
 - Mutations (isolated, restored): T4-M1 remove path-list cap — caught by
   snapshot cap test; T4-M2 suppress report warning line — caught by report and
   CLI tests.
+
+## T5 — OpenCode 2.7.0 capability confidence (§11.2, §11.5, §15.2)
+
+- Recorded the exact v2.7.0 observations in `docs/M3-manual-acceptance.md`
+  (pre-tool block via live canary, edit feedback U1, completion
+  feedback-retry U2) and marked only those three `observed` for `2.7.0` in
+  `src/adapters/opencode/capabilities.ts`; `2.6.6` keeps its observed set,
+  `session.created` and unrecorded versions stay `assumed`.
+- Planner points now carry additive `confidence`; `doctor` prints the
+  detected version and per-intent confidence (`version=...`,
+  `confidence=observed|assumed`) via the planner.
+- Tests: `test/adapters/opencode.test.ts` (2.6.6/2.7.0 observed set, 2.7.1
+  and others assumed), `test/pipeline/planner.test.ts` (per-version
+  confidence), `test/cli/doctor.test.ts` (doctor line per version).
+- Mutations (isolated, restored): T5-M1 mark all versions observed — caught
+  by 3 tests; T5-M2 mark unobserved `session.created` observed — caught by 3
+  tests.

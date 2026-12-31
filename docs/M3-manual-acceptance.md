@@ -118,6 +118,31 @@ flags: none
   the gate row verified, `verified: block signal verified on opencode 2.7.0 (live canary)`,
   and `flags: none`.
 
+## Capability confidence observed on OpenCode v2.7.0
+
+Exactly these OpenCode v2.7.0 hook observations were recorded and are now
+marked `observed` in `opencodeCapabilities` for version `2.7.0`:
+
+- `tool.execute.before` pre-tool gate (`block`, fail-closed): live canary
+  above verified the denied tool did not execute (marker absent, denial text
+  present, `truth=verified; blocking=blocking`).
+- `tool.execute.after` edit feedback (`inject-context`): U1 above returned
+  `[agentkit]` `edit-checks-failed` to the model after the first edit and
+  plain output after the fixing edit.
+- `experimental.idle` completion gate (`feedback-retry`): U2 above made three
+  attempts total, two denied re-prompts, then allowed with `UNVERIFIED` /
+  `loop-cap`; no fourth request.
+
+Everything else stays `assumed` for `2.7.0`: `session.created` (`notify-only`)
+was not observed, and `file.edited` remains omitted. OpenCode `2.6.6` keeps
+its existing probe-backed `observed` set for the same three hooks
+(`tool.execute.before` P1, `tool.execute.after` P3, `experimental.idle` P2);
+`session.created` stays `assumed` there too. Unrecorded OpenCode versions
+(everything except `2.6.6` and `2.7.0`) remain entirely `assumed` with
+`versionRange=*`. `doctor` and the planner surface this per-version confidence
+(`doctor` prints the detected version plus `confidence=observed|assumed` per
+planned intent).
+
 ## Mock-provider transparency
 
 An earlier rerun without the local scripted provider (using the default free
@@ -130,10 +155,11 @@ scripted-provider run above is the verified one.
 
 This run confirms M3 edit feedback and bounded completion re-prompt behavior on
 real OpenCode `v2.7.0`, and it also confirms the M4 live canary pre-tool block
-signal on `v2.7.0`. The committed OpenCode recorder fixtures and the code
-capability confidence for edit/completion events remain conservatively `v2.6.6`
-only (`M3-01`/`M4-04` in `docs/UNRESOLVED.md`); no capability table was widened
-by this manual observation.
+signal on `v2.7.0`. Those exact three hook observations are now marked
+`observed` for version `2.7.0` in `opencodeCapabilities` alongside the
+existing `2.6.6` recorder-backed `observed` set; `session.created` and every
+unrecorded version remain `assumed` (`M3-01` and `M4-04` closed in
+`docs/UNRESOLVED.md`; committed recorder fixtures themselves remain v2.6.6).
 
 ## Sign-off
 
