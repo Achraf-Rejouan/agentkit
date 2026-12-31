@@ -9,11 +9,11 @@ Last updated: 2026-12-30
   `spec-v1.3`
 - **M4 commits on branch:** `504fc21` (Guard v1 implementation), `a1ea238`
   (M4 tests), `45d5342` (M4 docs/manual acceptance/SSOT), `4ea56ef` (final
-  M4 hashes), `1afe425` (pre-acceptance hardening code/tests), plus the
-  follow-up docs commit(s) on top.
-- **Working tree:** clean after the final follow-up commit; branch
-  `m4-guard` pushed to `origin/m4-guard`; nothing merged/tagged/pushed to
-  `main`.
+  M4 hashes), `1afe425` (pre-acceptance hardening code/tests), `1da1d8a`
+  (errata consolidation), plus the M3 manual acceptance docs commit on top.
+- **Working tree:** M3 manual acceptance docs committed; spec errata
+  application (`docs: spec errata rev 1.5`) follows next; branch `m4-guard`
+  pushed to `origin/m4-guard`; nothing merged/tagged/pushed to `main` yet.
 
 ## Milestone State
 
@@ -22,7 +22,7 @@ Last updated: 2026-12-30
 | M0 Foundation | Complete (tag `m0`) | `docs/progress/M1.md` baseline; ADR-0001 |
 | M1 Store | Complete (tag `m1`) | `docs/progress/M1.md`, `docs/adr/0002` |
 | M2 Verification engine | Complete (tag `m2`) | `docs/progress/M2.md`, `docs/adr/0004` |
-| M3 Hook path + OpenCode adapter | Complete (tag `m3` @ `10fe3f4`) | `docs/progress/M3.md`, ADR-0005; matrix all `done` |
+| M3 Hook path + OpenCode adapter | Complete (tag `m3` @ `10fe3f4`); manual acceptance observed on real OpenCode `v2.7.0` (scripted local mock provider) | `docs/progress/M3.md`, ADR-0005; matrix all `done`; `docs/M3-manual-acceptance.md` |
 | M4 Guard v1 | Implementation, tests, hardening and docs complete on `m4-guard`; final M4 report ready; not merged/tagged | `docs/progress/M4.md`, `docs/adr/0006-m4-guard.md`, `docs/progress/M4-test-matrix.md`, `docs/M4-manual-acceptance.md`, `docs/SPEC_ERRATA.md` |
 
 ## M4 Implementation Summary
@@ -81,10 +81,11 @@ full pipeline p50 145.60 ms.
 - No merge/tag/push to `main`; `m4-guard` is pushed to `origin/m4-guard`
   pending user merge instruction (final report lists merge commands).
 - Open items: `docs/UNRESOLVED.md` M4-01 (proposed §7.2 erratum, E5 in
-  `docs/SPEC_ERRATA.md`), M4-04 (pre-tool verified on v2.7.0; edit/completion
-  capabilities remain observed only on v2.6.6, E6), M1-10 (open proposed
-  `stagedMatchesWorktree` path-list erratum, E4), M3-03 (separate M3
-  maintainer manual acceptance).
+  `docs/SPEC_ERRATA.md`), M4-04 (pre-tool verified and M3 manual
+  edit/completion observed on v2.7.0 with scripted local provider, but code
+  capability table/fixtures remain observed only on v2.6.6, E6), M1-10 (open
+  proposed `stagedMatchesWorktree` path-list erratum, E4), M3-01 (recorder
+  evidence gaps; capability confidence stays v2.6.6-only). M3-03 closed.
 - Tests remain isolated to temp HOME/XDG/state/repos; no new dependencies.
 
 ## Next Action
@@ -92,5 +93,5 @@ full pipeline p50 145.60 ms.
 1. User review of the M4 report, hardening mutations and `m4-guard` commits.
 2. If explicitly requested, merge `m4-guard` into `main` (no merge/tag/push
    to `main` performed).
-3. Maintainer may apply proposed errata in `docs/SPEC_ERRATA.md` and perform
-   M3 manual acceptance on v2.7.0 (M3-03).
+3. Maintainer may apply proposed errata in `docs/SPEC_ERRATA.md`; M3 manual
+   acceptance on v2.7.0 (M3-03) is recorded in `docs/M3-manual-acceptance.md`.

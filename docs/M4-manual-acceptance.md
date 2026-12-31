@@ -96,9 +96,11 @@ Observed results:
   repo/HOME were also removed; no real `~/.config/opencode` or repository was
   modified.
 
-Scope note: this confirms the M4 pre-tool block signal on v2.7.0. M3's
-manual edit-feedback/completion acceptance and the v2.6.6-only observed
-capability confidence remain separate (`M3-03` in `docs/UNRESOLVED.md`).
+Scope note: this confirms the M4 pre-tool block signal on v2.7.0. M3 manual
+edit-feedback/completion acceptance on v2.7.0 is now recorded separately in
+`docs/M3-manual-acceptance.md` (using a scripted local mock provider); the
+v2.6.6-only capability confidence remains unchanged (`M3-03` closed,
+`M4-04` open in `docs/UNRESOLVED.md`).
 
 ## 5. TTF / tamper / trust checks
 
@@ -119,7 +121,8 @@ capability confidence remain separate (`M3-03` in `docs/UNRESOLVED.md`).
   never run (`test/store/git.test.ts`).
 - Proposed spec errata consolidated in `docs/SPEC_ERRATA.md`; spec untouched.
 - Open items: `docs/UNRESOLVED.md` M4-01 (proposed §7.2 erratum, additive
-  whitelist already implemented), M4-04 (v2.7.0 pre-tool canary verified;
-  edit/completion capabilities remain observed only on 2.6.6; E6), M3-03
-  (maintainer M3 manual acceptance still separate).
+  whitelist already implemented), M4-04 (v2.7.0 pre-tool canary verified and
+  M3 manual edit/completion acceptance now recorded on v2.7.0, but code
+  capabilities/fixtures remain observed only on 2.6.6; E6). M3-03 closed
+  via `docs/M3-manual-acceptance.md`.
 - No merge, tag, or push to `main` performed by the M4 report.

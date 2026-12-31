@@ -39,6 +39,19 @@ in `docs/progress/M*.md`, test matrices, ADRs, and Git history.
 
 ## Unreleased (working tree on `m3-hook`, uncommitted)
 
+### M3 manual acceptance on OpenCode v2.7.0
+
+- Recorded real OpenCode v2.7.0 manual acceptance in isolated `/tmp` scratch
+  with a scripted local OpenAI-compatible mock provider: U1 edit feedback
+  (`[agentkit]`/`edit-checks-failed`) fixed the file; U2 bounded completion
+  re-prompt capped at 3 attempts (deny, deny, allow `UNVERIFIED`/`loop-cap`);
+  `doctor --live` plan and `doctor --live --yes` live canary verified the
+  pre-tool block signal on v2.7.0 (`marker=absent denialText=yes`), persisting
+  verified BlockStatus and `doctor` blocking truth. Details:
+  `docs/M3-manual-acceptance.md`, `docs/agent/VALIDATION.md`. `M3-03` closed;
+  fixtures/code capability confidence remain conservatively v2.6.6-only
+  (`M3-01`/`M4-04`).
+
 ### M3 Phase D — OpenCode adapter end to end
 
 - Added OpenCode adapter install/uninstall/probe with marker-managed plugin

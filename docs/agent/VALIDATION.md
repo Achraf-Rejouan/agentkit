@@ -128,3 +128,87 @@ HOME/XDG directories; never touch real agent configs or real repositories.
   `cat-file blob`.
 - **Docs:** `docs/SPEC_ERRATA.md` consolidates proposed errata E1–E6;
   `PROJECT_SPEC.md` and `MASTER_IMPLEMENTATION_PROMPT.md` untouched.
+
+## 2026-12-30 — M3 manual acceptance on OpenCode v2.7.0 + live canary
+
+- **Environment:** Linux `7.3.11-arch1-2`, Node `v26.15.1`, installed OpenCode
+  `v2.7.0`; fresh throwaway scratch base `/tmp/agentkit-m3-manual-9EQeba` with
+  isolated `HOME`, `XDG_STATE_HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and two
+  scratch git repos (`repo-u1`, `repo-u2`). No real configs or repositories
+  touched.
+- **Setup actually observed:** in `repo-u1`,
+  `node dist/cli.js init --agent opencode --scope project --apply` installed the
+  managed project-scope plugin at `.opencode/plugins/agentkit.js` (9227 bytes,
+  markers present). Each check set was trusted through the real TTY prompt
+  (`trust approve`). Because OpenCode's isolated default free model reported
+  `Free usage limit reached`, a local scripted OpenAI-compatible mock LLM on
+  `127.0.0.1` was used for OpenCode's provider (same scripted/mock-model
+  methodology as M3 Phase 0). The run used the current `m4-guard` build's
+  generated plugin (which also contains M4 pre-tool enforcement).
+- **U1 (edit feedback fixes file):** `repo-u1` `notes.md` = `seed\n`; trusted
+  check `lint` (`node -e` exits 0 only if `notes.md` contains `good`) on
+  `[edit, stop, commit]`, completion requirement `{check: lint, minCoverage: full}`;
+  prompt `Edit notes.md as requested and finish.` with scripted edits
+  `seed` -> `bad content` -> `good content`. After the first real edit, the
+  model-visible tool output contained:
+  - `Edited notes.md (1 replacement)` followed by `[agentkit]`,
+    `evaluated: warn risk=normal`,
+    `finding medium verify [edit-checks-failed] edit checks unsatisfied`,
+    `verify report`, `gate: verdict=unsatisfied`,
+    `check lint: source=ran status=failed reason=policy:failed`.
+  - After the fixing edit: plain `Edited notes.md (1 replacement)` (no
+    `[agentkit]` failure feedback); final model reply
+    `U1_EDIT_DONE good content`; file on disk ended `good content`.
+  - Stream: `tool.pre` allow, `tool.post` warn/edit-checks-failed, second
+    `tool.post` allow, `turn.end` allow with
+    `check lint: source=reused status=passed`; exit 0.
+- **U2 (bounded completion re-prompt):** `repo-u2` `notes.md` =
+  `unchanged\n`; trusted check `failing` (`node -e process.exit(1)`) on
+  `[edit, stop, commit]`, completion requirement full; prompt
+  `Attempt completion and stop.`; scripted model always replied
+  `U2_FAILED_ATTEMPT_n`. Real OpenCode v2.7.0 attempted 3 total
+  (`U2_FAILED_ATTEMPT_1`, `_2`, `_3`), no fourth request. Re-prompt 1
+  model-visible text: `evaluated: denied risk=low`,
+  `finding high verify [completion-gate] completion checks not satisfied`,
+  `verify report`, `gate: verdict=unsatisfied`,
+  `check failing: source=ran status=failed reason=policy:failed`; re-prompt 2
+  had `check failing: source=reused status=failed reason=policy:failed` (same
+  `evaluated: denied ... completion-gate`). Stream: 3 `turn.end` events with
+  `continuation` None/true/true; decisions verdicts deny, deny, allow with
+  flags `['unverified']` on the third; third report starts
+  `evaluated: allowed risk=low UNVERIFIED`, includes
+  `finding medium verify [loop-cap] completion gate not satisfied; allowing with UNVERIFIED`
+  and gate verdict unsatisfied (`check failing: source=reused status=failed`).
+  Exit 0.
+- **Doctor/live canary (from `repo-u1`, isolated env):**
+  - `node dist/cli.js doctor --live` — exit 0; printed `live canary plan:`
+    with `isolated scratch=yes home=yes state=yes config=yes` and
+    `live canary: consent required; re-run with --live --yes`.
+  - `node dist/cli.js doctor --live --yes` (with `OPENCODE_CONFIG` pointing at
+    the local scripted provider config) — exit 0; printed
+    `live canary: verified agent=opencode version=2.7.0 marker=absent denialText=yes exitCode=0`,
+    `pre-tool enforcement: installed (tool.execute.before; truth=verified; blocking=blocking)`,
+    `agent=opencode class=gate truth=verified exitCode=2 verifiedAgentVersion=2.7.0 verifiedAt=2026-12-30T17:02:46.306Z`,
+    `verified: block signal verified on opencode 2.7.0 (live canary)`,
+    `flags: none`.
+  - Model-visible canary tool result:
+    `{"error":{"type":"unknown","message":"agentkit: denied: denied"},"content":[]}`;
+    scratch marker absent (canary scratch removed by doctor). Persisted
+    `$XDG_STATE_HOME/agentkit/block-status/opencode.json`:
+    `{"exitCode":2,"truth":"verified","verifiedAgentVersion":"2.7.0","verifiedAt":"2026-12-30T17:02:46.306Z"}`.
+  - Subsequent `node dist/cli.js doctor` — exit 0; persisted truth still
+    `pre-tool enforcement: installed (tool.execute.before; truth=verified; blocking=blocking)`,
+    gate row verified, `verified: block signal verified on opencode 2.7.0 (live canary)`,
+    `flags: none`.
+- **Mock-provider transparency:** an earlier `doctor --live --yes` rerun
+  without the local scripted provider (default free model) got
+  `live canary: not verified reason=no-denial-text marker=absent denialText=no`
+  because OpenCode reported `Free usage limit reached`; the local
+  scripted-provider run above is the verified one.
+- **Notes / scope:** This confirms M3 edit feedback and bounded completion
+  re-prompt on real OpenCode `v2.7.0`, plus the M4 pre-tool live canary on
+  `v2.7.0`; details in `docs/M3-manual-acceptance.md`. No six-command gate was
+  run for this change because it is docs/acceptance-recording only; the
+  automated M3/M4 six-command gates in the entries above remain unchanged.
+  Committed recorder fixtures and code capability confidence remain
+  conservatively `v2.6.6`-only (`M3-01`/`M4-04`).

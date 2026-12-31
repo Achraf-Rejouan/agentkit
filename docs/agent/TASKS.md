@@ -24,8 +24,8 @@ unmerged per instructions.
 | Task ID | Status | Owner | Scope | Notes / acceptance |
 |---|---|---|---|---|
 | `M4-MERGE` | todo (blocked on user request) | unassigned | merge `m4-guard` into `main` | Branch pushed to `origin/m4-guard`; do not merge/tag/push to `main` unless user explicitly requests; final M4 report lists merge commands |
-| `M4-ERRATUM` | todo | maintainer | apply proposed spec errata in `docs/SPEC_ERRATA.md` | E1–E6 (M1-05, M1-06, M1-08, M1-10, M4-01, M4-04/M3-01); frozen spec not edited by agents |
-| `M3-MANUAL` | todo | maintainer | real OpenCode with generated plugin | M3 manual acceptance (edit feedback + completion re-prompt) still separate; v2.7.0 pre-tool canary verified by M4, edit/completion observations remain v2.6.6-only (M4-04) |
+| `M4-ERRATUM` | in-progress | current session | apply proposed spec errata in `docs/SPEC_ERRATA.md` | User explicitly authorized editing the two frozen spec files; E4/E5/E6 edits applied, status docs/commit pending |
+| `M3-MANUAL` | done | 2026-12-30 docs session | real OpenCode with generated plugin | Observed on OpenCode `v2.7.0` with scripted local mock provider: U1 edit feedback + U2 bounded completion re-prompt; `docs/M3-manual-acceptance.md`; M3-03 closed; capability table still v2.6.6-only (`M4-04`) |
 
 ## Completed Tasks (Reference)
 
@@ -33,6 +33,7 @@ unmerged per instructions.
 |---|---|---|
 | `M3-D` | OpenCode adapter end to end (D1–D10) | `docs/progress/M3.md` Phase D; ADR-0005; tag `m3` |
 | `M3-E` | Benchmark E1 + docs wrap-up | `docs/progress/M3.md` Phase E; `docs/benchmarks.md` |
+| `M3-MANUAL` | Real OpenCode `v2.7.0` manual acceptance (scripted local mock provider) | `docs/M3-manual-acceptance.md`; `docs/agent/VALIDATION.md` 2026-12-30 entry |
 | `SSOT-1` | Tool-agnostic SSOT docs | `AGENTS.md`, `ARCHITECTURE.md`, `docs/agent/**` |
 | `M4` | Guard v1 (rules, trust/tamper, shortcuts, pre-tool enforcement, live canary, truth, `policy test`) | `docs/progress/M4.md`; `docs/adr/0006-m4-guard.md`; `docs/progress/M4-test-matrix.md` (all `done`, no `MISSING`); `docs/M4-manual-acceptance.md`; `docs/SPEC_ERRATA.md`; commits `504fc21`, `a1ea238`, `45d5342`, `4ea56ef`, `1afe425` + docs commit |
 | `M4-HARDEN` | Pre-acceptance hardening (cat-file oid validation/options, whole-store shortcut privacy, H1–H7 mutations, SPEC_ERRATA consolidation) | `docs/progress/M4.md`; `src/store/git.ts`; `test/store/git.test.ts`; `test/integration/m4-u4.test.ts`; `docs/SPEC_ERRATA.md`; commit `1afe425` |
