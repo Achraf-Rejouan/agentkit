@@ -1,20 +1,20 @@
 # Current State
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## Repository / Branch
 
-- **Branch:** `main` @ `51e7d64` (tag `m4`), fast-forwarded from `m4-guard`
-  and pushed; tags: `m0`, `m1`, `m2`, `m3`, `m4`, `spec-v1.3`.
+- **Branch:** `m4-fixes` from `main` @ `2c2f62c`; audit-fixes round
+  T1–T7 in progress (T1 privacy @ `ae3879a`, T2 trust location @ `b063971`).
+- **Main:** `main` @ `2c2f62c` (tag `m4` @ `51e7d64`), pushed.
 - **Base:** `main` previously @ `10fe3f4` (tag `m3`)
 - **M4 commits merged into `main`:** `504fc21` (Guard v1 implementation),
   `a1ea238` (M4 tests), `45d5342` (M4 docs/manual acceptance/SSOT), `4ea56ef`
   (final M4 hashes), `1afe425` (pre-acceptance hardening code/tests), `1da1d8a`
   (errata consolidation), `7c81982` (M3 manual acceptance docs), `51e7d64`
   (`docs: spec errata rev 1.5`, tag `m4`).
-- **Working tree:** clean; `gh run list --branch m4-guard --limit 3` showed the
-  latest `m4-guard` CI run (`1da1d8a`) completed `success`; merge was
-  fast-forward (`--ff-only`), tag `m4` pushed, `main` pushed to `origin/main`.
+- **Working tree:** clean on `m4-fixes`; T1–T2 committed, T3–T7 pending.
+  No merge/tag planned for `m4-fixes` (push branch only).
 
 ## Milestone State
 
