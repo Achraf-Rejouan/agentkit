@@ -6,9 +6,9 @@ the exact section, the exact pre-application text in `PROJECT_SPEC.md`, and the
 exact replacement text applied by the maintainer.
 
 Revision 1.4 applied the M1-05, M1-06 and M1-08 changes (E1–E3). Revision 1.5
-applied the M1-10, M4-01 and M4-04/M3-01 changes (E4–E6). Entries are kept for a
-complete audit trail and marked **applied**. E7 and E8 are **proposed**
-(2026-12-31, `m4-fixes` T6) and not applied to the frozen spec.
+applied the M1-10, M4-01 and M4-04/M3-01 changes (E4–E6). Revision 1.6 applied
+the M4-FIX-E7 and M4-FIX-E8 changes (E7–E8; `docs: spec errata rev 1.6`).
+Entries are kept for a complete audit trail and marked **applied**.
 
 ## E1 — M1-05: §7.2 `core.hooksPath=/dev/null`
 
@@ -208,7 +208,7 @@ The existing prose at line 485 ("otherwise `'differs'` (unstaged edits **or** fi
 - **UNRESOLVED id:** `M4-FIX-E7` (audit T6)
 - **Sections:** `§6.4.2 Liveness classification` paragraph after table; `§18.1 Known limitations` limitation 12 final bullet; `Appendix A — Frozen decisions` lock bullet.
 - **Classification:** Spec prose inconsistency (the §6.4.2 table, §6.4.6 (A1) and the implementation already treat `ESRCH` as `dead` on every platform).
-- **Status:** **Proposed** — not applied to frozen `PROJECT_SPEC.md` (requires maintainer authorization). Implementation and tests already follow E7 (`src/store/process.ts`; `test/store/liveness.test.ts` E7/T6 test, which runs on Linux via injected readers).
+- **Status:** **Applied** in `PROJECT_SPEC.md` Revision 1.6 (`docs: spec errata rev 1.6`); implementation and tests already followed E7 (`src/store/process.ts`; `test/store/liveness.test.ts` E7/T6 test, which runs on Linux via injected readers).
 - **Resolution:** `kill(pid, 0)` returning `ESRCH` means the owner is `dead` on every platform, macOS included (`P`: takeover; `M`: fail `lock-mutex-blocked`, never taken over). The macOS `ps` identity check (E5 experiment) only confirms liveness (`live`) or reports `ambiguous` when the PID was reused or the identity differs/unreadable; it never yields `pid-reused`. A macOS owner with a reused PID or unreadable identity is `ambiguous`, is never taken over automatically, and needs `log unlock`.
 
 ### E7.1 §6.4.2 paragraph after the liveness table
@@ -258,7 +258,7 @@ Identity is read from `/proc` on Linux; on macOS with `ps`, spawned only on the 
 - **UNRESOLVED id:** `M4-FIX-E8` (audit T6)
 - **Section:** `§12.3 Failure policy (module owner and deterministic outcome)`
 - **Classification:** Failure-policy clarification note.
-- **Status:** **Proposed** — not applied to frozen `PROJECT_SPEC.md`. Implementation and tests already follow E8 (`src/pipeline/pipeline.ts`; `test/pipeline/pipeline.test.ts` E8/T6 test).
+- **Status:** **Applied** in `PROJECT_SPEC.md` Revision 1.6 (`docs: spec errata rev 1.6`); implementation and tests already followed E8 (`src/pipeline/pipeline.ts`; `test/pipeline/pipeline.test.ts` E8/T6 test).
 - **Resolution:** At `commit.pre`, an `unverified` verify result blocks the commit (the verify CLI exits 20 for `unverified`, e.g. `agentkit verify --tier commit`; the Git pre-commit hook denies). A verify-module crash, timeout or invalid output contributes `unverified` and denies the commit (`verify-unavailable`).
 
 ### E8.1 Failure table row
@@ -285,7 +285,7 @@ Identity is read from `/proc` on Linux; on macOS with `ps`, spawned only on the 
 At `commit.pre`, an `unverified` verify result blocks the commit (the verify CLI exits 20 for `unverified`, e.g. `agentkit verify --tier commit`; the Git pre-commit hook denies). A verify-module crash, timeout or invalid output contributes `unverified` and denies the commit (`verify-unavailable`).
 ```
 
-## Implementation notes not proposed errata
+## Implementation notes (not spec errata)
 
 `M4-02` (closed) documents additive schema fields already implemented without
 changing existing spec fields (`Strength.configured`, `EventSupport.verified`,
