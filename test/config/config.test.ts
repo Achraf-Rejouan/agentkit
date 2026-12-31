@@ -220,3 +220,57 @@ describe('config schema (spec §9.1)', () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe('bounded glob pattern config caps (audit T3, spec §10.1 bounded by construction)', () => {
+  const longPattern = 'a'.repeat(257);
+  const tooManyStars = `${'**/'.repeat(5)}file.ts`;
+
+  it.each([
+    ['pattern longer than 256 chars', { version: 1, protected: { paths: [longPattern] } }],
+    ['pattern with more than 4 ** occurrences', { version: 1, protected: { paths: [tooManyStars] } }],
+    [
+      'check when.paths pattern longer than 256 chars',
+      { version: 1, checks: { unit: { run: ['true'], when: { paths: [longPattern] } } } },
+    ],
+    [
+      'check when.paths pattern with more than 4 ** occurrences',
+      { version: 1, checks: { unit: { run: ['true'], when: { paths: [tooManyStars] } } } },
+    ],
+  ])('rejects %s with a clear config error', (_label, config) => {
+    const result = configSchema.safeParse(config);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const text = result.error.issues.map((issue) => issue.message).join(' ');
+      expect(text).toMatch(/256|at most 4/i);
+    }
+  });
+
+  it('accepts boundary patterns: length 256 and exactly 4 ** occurrences', () => {
+    const boundary = `${'a'.repeat(256 - '**/'.length * 4 - 'x'.length)}${'**/'.repeat(4)}x`;
+    expect(boundary.length).toBe(256);
+    expect((boundary.match(/\*\*/g) ?? []).length).toBe(4);
+    expect(
+      configSchema.safeParse({ version: 1, protected: { paths: [boundary] } }).success,
+    ).toBe(true);
+  });
+
+  it('resolveConfig surfaces the cap violation as a ConfigError', async () => {
+    const { resolveConfig, ConfigError } = await import('../../src/modules/verify/config.js');
+    expect(() =>
+      resolveConfig(
+        { version: 1, protected: { paths: [`${'**/'.repeat(5)}x`] } },
+        { repoDir: '/tmp/unused' },
+      ),
+    ).toThrow(ConfigError);
+    try {
+      resolveConfig(
+        { version: 1, protected: { paths: [longPattern] } },
+        { repoDir: '/tmp/unused' },
+      );
+    } catch (error) {
+      expect((error as Error).message).toContain('invalid config');
+      expect((error as Error).message).toContain('protected.paths.0');
+      expect((error as Error).message).toMatch(/256/);
+    }
+  });
+});

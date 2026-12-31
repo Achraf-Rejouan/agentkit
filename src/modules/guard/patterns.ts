@@ -34,7 +34,7 @@ export function matchGlob(pathValue: string, pattern: string): boolean {
     const slash = path.lastIndexOf('/');
     return slash >= 0 && matchSegment(path.slice(slash + 1), normalizedPattern);
   }
-  return matchParts(path.split('/'), normalizedPattern.split('/'), 0, 0);
+  return matchParts(path.split('/'), normalizedPattern.split('/'));
 }
 
 function matchSegment(value: string, pattern: string): boolean {
@@ -62,23 +62,31 @@ function matchSegment(value: string, pattern: string): boolean {
   return pi === pattern.length;
 }
 
-function matchParts(
-  value: readonly string[],
-  pattern: readonly string[],
-  vi: number,
-  pi: number,
-): boolean {
-  if (pi === pattern.length) return vi === value.length;
-  const part = pattern[pi]!;
-  if (part === '**') {
-    // `**` matches zero or more path segments (including the remainder).
-    if (matchParts(value, pattern, vi, pi + 1)) return true;
-    if (vi < value.length) return matchParts(value, pattern, vi + 1, pi);
-    return false;
+function matchParts(value: readonly string[], pattern: readonly string[]): boolean {
+  // Iterative dynamic programming over (path segment, pattern segment):
+  // O(path length × pattern length) time, O(pattern segments) memory. This
+  // replaces the previous recursive `**` matcher, which was exponential on
+  // adversarial patterns with many `**` segments.
+  const plen = pattern.length;
+  let next = new Uint8Array(plen + 1);
+  for (let vi = value.length; vi >= 0; vi -= 1) {
+    const current = new Uint8Array(plen + 1);
+    current[plen] = vi === value.length ? 1 : 0;
+    for (let pi = plen - 1; pi >= 0; pi -= 1) {
+      const patternPart = pattern[pi]!;
+      if (patternPart === '**') {
+        // Zero or more path segments; `current[pi + 1]` covers zero, and
+        // `next[pi]` (the row for vi + 1) covers consuming one.
+        current[pi] = current[pi + 1] === 1 || (vi < value.length && next[pi] === 1) ? 1 : 0;
+      } else if (vi < value.length && next[pi + 1] === 1) {
+        current[pi] = matchSegment(value[vi]!, patternPart) ? 1 : 0;
+      } else {
+        current[pi] = 0;
+      }
+    }
+    next = current;
   }
-  if (vi >= value.length) return false;
-  if (!matchSegment(value[vi]!, part)) return false;
-  return matchParts(value, pattern, vi + 1, pi + 1);
+  return next[0] === 1;
 }
 
 export function matchesAnyGlob(pathValue: string, patterns: readonly string[]): boolean {

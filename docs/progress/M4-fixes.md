@@ -7,7 +7,7 @@ test-first from spec text, mutations, six Linux gates, docs; no merge/tag.
 
 - [x] T1 Privacy: adapter unknown fields/ext never persisted; excerpt path sanitization
 - [x] T2 Trust location: user-level `layout.trustStreamPath`, no migration
-- [ ] T3 Bounded glob matching + config caps
+- [x] T3 Bounded glob matching + config caps
 - [ ] T4 Staged vs worktree path-list carrier (`true | { differs: string[] }`)
 - [ ] T5 Capabilities on OpenCode 2.7.0 (observed only where observed)
 - [ ] T6 Errata E7/E8 (docs only for spec) + explicit tests
@@ -47,3 +47,17 @@ test-first from spec text, mutations, six Linux gates, docs; no merge/tag.
   `test/cli/doctor.test.ts`, `test/cli/trust-agent-config.test.ts`.
 - Mutation (isolated, restored): T2-M1 read legacy per-repo trust location —
   caught by 7 tests in `test/verify/trust.test.ts`.
+
+## T3 — Bounded glob matching + config caps (§10.1)
+
+- `matchParts` replaced recursive `**` matching with iterative DP over
+  path/pattern segments (O(path length × pattern length) time, O(pattern
+  segments) memory).
+- `configSchema` caps `protected.paths` and `checks.*.when.paths` globs at
+  ≤256 chars and ≤4 `**` occurrences with clear messages surfaced through
+  `ConfigError`.
+- Tests: `test/modules/guard/corpus.test.ts` (normal-pattern equivalence
+  corpus, adversarial bounded-time), `test/config/config.test.ts` (caps,
+  boundaries, `ConfigError` surfacing).
+- Mutations (isolated, restored): T3-M1 remove caps — caught by 5 tests;
+  T3-M2 restore recursive matcher — caught by adversarial time-bound test.

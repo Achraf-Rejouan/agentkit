@@ -3,6 +3,27 @@ import { safeIntegerSchema } from './primitives.js';
 
 const SECRET_NAME_PATTERN = /key|token|secret|password|credential|auth/i;
 
+const GLOB_MAX_LENGTH = 256;
+const GLOB_MAX_DOUBLE_STARS = 4;
+
+function boundedGlobSchema(label: string) {
+  return z.string().superRefine((value, ctx) => {
+    if (value.length > GLOB_MAX_LENGTH) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `${label} must be at most ${GLOB_MAX_LENGTH} characters (got ${value.length})`,
+      });
+    }
+    const doubleStars = value.match(/\*\*/g)?.length ?? 0;
+    if (doubleStars > GLOB_MAX_DOUBLE_STARS) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `${label} must contain at most ${GLOB_MAX_DOUBLE_STARS} '**' segments (got ${doubleStars})`,
+      });
+    }
+  });
+}
+
 const runSchema = z.array(z.string().min(1)).min(1);
 
 const envAffectsSchema = z.array(z.string()).superRefine((names, ctx) => {
@@ -33,7 +54,7 @@ export const checkSchema = z.strictObject({
   inputs: z.array(z.string()).optional(),
   when: z
     .strictObject({
-      paths: z.array(z.string()).optional(),
+      paths: z.array(boundedGlobSchema('when.paths entry')).optional(),
     })
     .optional(),
   timeoutMs: safeIntegerSchema
@@ -59,7 +80,7 @@ export const configSchema = z.strictObject({
     .optional(),
   protected: z
     .strictObject({
-      paths: z.array(z.string()).optional(),
+      paths: z.array(boundedGlobSchema('protected.paths entry')).optional(),
     })
     .optional(),
 });

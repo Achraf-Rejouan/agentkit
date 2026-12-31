@@ -201,3 +201,62 @@ describe('built-in pattern fuzz with size caps', () => {
     expect(findShortcutPatterns('  xit(\'pending\', () => {});')).toContain('xit(');
   });
 });
+
+describe('bounded glob matcher (audit T3, spec §10.1 bounded by construction)', () => {
+  it('matches normal glob corpus equivalently (**, *, ?, basename)', () => {
+    const cases: Array<[string, string, boolean]> = [
+      ['.claude/settings.json', '.claude/**', true],
+      ['.claude', '.claude/**', true],
+      ['.claude/a/b/c', '.claude/**', true],
+      ['src/a.ts', '**/*.ts', true],
+      ['a.ts', '**/*.ts', true],
+      ['src/a.js', '**/*.ts', false],
+      ['a/b/c/src/x.ts', '**/src/**/*.ts', true],
+      ['a/b/x.ts', '**/src/**/*.ts', false],
+      ['src/a.ts', 'src/**', true],
+      ['src', 'src/**', true],
+      ['a/b', '**', true],
+      ['a', '**', true],
+      ['', '**', true],
+      ['.env', '.env.*', false],
+      ['.env.local', '.env.*', true],
+      ['secrets/key.txt', 'secrets/**', true],
+      ['secrets', 'secrets/**', true],
+      ['foo/bar', 'foo/*', true],
+      ['foo/bar/baz', 'foo/*', false],
+      ['foo/a1', 'foo/a?', true],
+      ['foo/a12', 'foo/a?', false],
+      ['src/a.ts', '*.ts', true],
+      ['src/a.ts', '*.js', false],
+      ['.env', '.*', true],
+      ['src/.env', '.*', true],
+      ['src/a.ts', '.*', false],
+      ['./src//a.ts', 'src/a.ts', true],
+      ['src/./a.ts', 'src/**', true],
+      ['a/**/b', 'a/**/b', true],
+      ['a/x/y/b', 'a/**/b', true],
+      ['a/b', 'a/**/b', true],
+      ['a/x/y', 'a/**/b', false],
+      ['foo/**', 'foo/**', true],
+    ];
+    for (const [pathValue, pattern, expected] of cases) {
+      expect(matchGlob(pathValue, pattern), `${pathValue} vs ${pattern}`).toBe(expected);
+    }
+  });
+
+  it('handles adversarial ** patterns in bounded polynomial time', () => {
+    const adversarialPath = Array.from({ length: 24 }, (_, i) => `seg${i}`).join('/');
+    const adversarialPattern = `${'**/'.repeat(11)}missing`;
+    const started = performance.now();
+    expect(matchGlob(adversarialPath, adversarialPattern)).toBe(false);
+    expect(matchGlob(adversarialPath, `${'**/'.repeat(5)}seg23`)).toBe(true);
+    expect(performance.now() - started).toBeLessThan(250);
+
+    // Long single segment with many stars and no separators stays linear-time.
+    const longSegment = 'a'.repeat(200_000);
+    const longPattern = `${'*'.repeat(128)}b`;
+    const startedSegment = performance.now();
+    expect(matchGlob(longSegment, longPattern)).toBe(false);
+    expect(performance.now() - startedSegment).toBeLessThan(250);
+  });
+});

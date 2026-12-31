@@ -5,7 +5,7 @@ Last updated: 2026-12-31
 ## Repository / Branch
 
 - **Branch:** `m4-fixes` from `main` @ `2c2f62c`; audit-fixes round
-  T1–T7 in progress (T1 privacy @ `ae3879a`, T2 trust location @ `b063971`).
+  T1–T7 in progress (T1 privacy @ `ae3879a`, T2 trust location @ `b063971`, T3 bounded glob in progress).
 - **Main:** `main` @ `2c2f62c` (tag `m4` @ `51e7d64`), pushed.
 - **Base:** `main` previously @ `10fe3f4` (tag `m3`)
 - **M4 commits merged into `main`:** `504fc21` (Guard v1 implementation),

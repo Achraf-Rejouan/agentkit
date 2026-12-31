@@ -45,6 +45,18 @@ remains frozen; spec errata are recorded only in `docs/SPEC_ERRATA.md`.
 - Pinned by `test/verify/trust.test.ts`, `test/modules/guard/trust.test.ts`,
   `test/cli/doctor.test.ts`, `test/cli/trust-agent-config.test.ts`.
 
+### T3 — Bounded glob matching and config caps (§10.1)
+
+- `matchGlob`/`matchParts` in `src/modules/guard/patterns.ts` is iterative
+  dynamic programming over path and pattern segments: O(path length ×
+  pattern length) time, O(pattern segments) memory. The previous recursive
+  `**` matcher was exponential on adversarial patterns.
+- Config validation caps every `protected.paths` and `checks.*.when.paths`
+  glob at ≤ 256 characters and ≤ 4 `**` occurrences, with clear
+  `ConfigError` messages via the Zod schema.
+- Pinned by adversarial time-bound, equivalence-corpus and cap tests in
+  `test/modules/guard/corpus.test.ts` and `test/config/config.test.ts`.
+
 ## Open sections
 
-T3–T7 decisions are appended below as those tasks land.
+T4–T7 decisions are appended below as those tasks land.
