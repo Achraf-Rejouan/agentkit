@@ -8,6 +8,7 @@ import {
   type Requirement,
 } from '../../schema/execution.js';
 import type { TreeSnapshot } from '../../schema/snapshots.js';
+import type { TreeSnapshot as StoreTreeSnapshot } from '../../store/snapshot.js';
 import { appendRecord } from '../../store/log.js';
 import type { StoreLayout } from '../../store/paths.js';
 import type { LockContext } from '../../store/lock.js';
@@ -164,6 +165,8 @@ export interface VerifyGateOptions {
   maxStreams?: number;
   volatileTtlMs?: number;
   flakyRecheck?: boolean;
+  /** Snapshot function shared with the runner (pre-commit uses index-tree). */
+  snapshot?: (repoRoot: string) => StoreTreeSnapshot;
 }
 
 export interface VerifyGateOutcome {
@@ -237,6 +240,7 @@ export async function verifyGate(
       ...(options.flakyRecheck !== undefined
         ? { flakyRecheck: options.flakyRecheck }
         : {}),
+      ...(options.snapshot !== undefined ? { snapshot: options.snapshot } : {}),
     });
     // Fresh evidence was just appended through the verified writer; it is
     // prepended so a stable sort prefers it on equal timestamps (ADR-0004 D8).

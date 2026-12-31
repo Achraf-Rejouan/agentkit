@@ -39,7 +39,7 @@ export interface SnapshotMeta {
   };
   flags: { conflicted: boolean; operation?: 'merge' | 'rebase' | 'cherry-pick' | 'bisect' };
   consistency: Consistency;
-  stagedMatchesWorktree?: true | 'differs';
+  stagedMatchesWorktree?: true | { differs: string[] };
 }
 
 export interface TreeSnapshot {
@@ -581,39 +581,50 @@ function computeIgnoreDigest(
   return hash({ exclude: infoExclude, excludesFile: globalExcludes, gitignores });
 }
 
-/** §7.4 pre-commit: index blob oid equals raw worktree oid (exact) for every tracked path. */
+/**
+ * §7.4 pre-commit: index blob oid equals raw worktree oid (exact) for every
+ * tracked path. Returns the sorted differing paths, capped at 20 (E4/M1-10);
+ * omitted paths beyond the cap are still reported via `{ differs: [...] }`.
+ */
 function computeStagedMatchesWorktree(
   ctx: RepoContext,
   en: Enumeration,
-): true | 'differs' {
+): true | { differs: string[] } {
+  const differs: string[] = [];
   for (const [rel, entry] of en.tracked) {
     if (entry.unmerged || entry.mode === '160000') {
-      return 'differs';
+      differs.push(rel);
+      continue;
     }
     const full = path.join(ctx.toplevel, rel);
     let st: ReturnType<typeof lstatSync>;
     try {
       st = lstatSync(full);
     } catch {
-      return 'differs'; // staged but missing from the worktree
+      differs.push(rel); // staged but missing from the worktree
+      continue;
     }
     let oid: string | undefined;
     if (st.isSymbolicLink()) {
       try {
         oid = blobOid(ctx.algo, Buffer.from(readlinkSync(full), 'utf8'));
       } catch {
-        return 'differs';
+        oid = undefined;
       }
     } else if (st.isFile()) {
       oid = contentDigestFile(ctx, full);
     } else {
-      return 'differs';
+      oid = undefined;
     }
     if (oid === undefined || oid !== entry.oid) {
-      return 'differs';
+      differs.push(rel);
     }
   }
-  return true;
+  if (differs.length === 0) {
+    return true;
+  }
+  differs.sort();
+  return { differs: differs.slice(0, MAX_CHANGED_PATHS) };
 }
 
 interface VerifyResult {

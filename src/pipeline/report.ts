@@ -88,6 +88,13 @@ export function renderReport(decision: Decision, options: RenderReportOptions = 
     const report = options.verifyReport;
     lines.push(`verify: verdict=${report.verdict}`);
     if (report.trust !== undefined) lines.push(cleanLine(`trust: ${report.trust}`));
+    if (report.stagedMatchesWorktree !== undefined) {
+      lines.push(
+        cleanLine(
+          `staged-worktree: differs (checks ran on the working tree) paths=${report.stagedMatchesWorktree.differs.join(',')}`,
+        ),
+      );
+    }
     for (const item of report.items) {
       const parts = [`check ${item.checkId}:`, `source=${item.source}`];
       if (item.status !== undefined) parts.push(`status=${item.status}`);

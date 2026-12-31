@@ -8,7 +8,7 @@ test-first from spec text, mutations, six Linux gates, docs; no merge/tag.
 - [x] T1 Privacy: adapter unknown fields/ext never persisted; excerpt path sanitization
 - [x] T2 Trust location: user-level `layout.trustStreamPath`, no migration
 - [x] T3 Bounded glob matching + config caps
-- [ ] T4 Staged vs worktree path-list carrier (`true | { differs: string[] }`)
+- [x] T4 Staged vs worktree path-list carrier (`true | { differs: string[] }`)
 - [ ] T5 Capabilities on OpenCode 2.7.0 (observed only where observed)
 - [ ] T6 Errata E7/E8 (docs only for spec) + explicit tests
 - [ ] T7 Backlog docs
@@ -61,3 +61,20 @@ test-first from spec text, mutations, six Linux gates, docs; no merge/tag.
   boundaries, `ConfigError` surfacing).
 - Mutations (isolated, restored): T3-M1 remove caps — caught by 5 tests;
   T3-M2 restore recursive matcher — caught by adversarial time-bound test.
+
+## T4 — Staged vs worktree path list (E4 / M1-10, §7.4)
+
+- Schema/type now `stagedMatchesWorktree?: true | { differs: string[] }`
+  (`src/schema/snapshots.ts`, `src/store/snapshot.ts`); snapshot computes
+  sorted exact differing paths capped at 20.
+- Commit-tier paths (CLI `verify --tier commit`, hook `commit.pre`) use an
+  index-tree subject and matching evidence snapshots; report adds
+  `staged-worktree: differs (checks ran on the working tree) paths=...`.
+  `evidence show|list` evaluates index-tree evidence only while the worktree
+  still matches the index, preserving pre-commit freshness/staleness.
+- Tests: `test/schema/types.test.ts`, `test/store/snapshot.test.ts`
+  (exact/sorted/cap 20), `test/verify/report.test.ts`,
+  `test/cli/verify-cli.test.ts`, `test/integration/pre-commit.test.ts`.
+- Mutations (isolated, restored): T4-M1 remove path-list cap — caught by
+  snapshot cap test; T4-M2 suppress report warning line — caught by report and
+  CLI tests.

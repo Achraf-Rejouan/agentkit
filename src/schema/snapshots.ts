@@ -34,7 +34,12 @@ export const snapshotMetaSchema = z.strictObject({
       .optional(),
   }),
   consistency: consistencySchema,
-  stagedMatchesWorktree: z.union([z.literal(true), z.literal('differs')]).optional(),
+  stagedMatchesWorktree: z
+    .union([
+      z.literal(true),
+      z.strictObject({ differs: z.array(z.string()).max(20) }),
+    ])
+    .optional(),
 });
 
 export const treeSnapshotSchema = z.strictObject({

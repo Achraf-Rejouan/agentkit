@@ -337,11 +337,43 @@ describe('index identity semantics (spec §7.4; §15.2 rows 990–991)', () => {
     // The index is unchanged by a worktree edit: identity stable…
     expect(dirty.identity.oid).toBe(staged.identity.oid);
     // …but the flag records that staged content no longer matches the worktree.
-    expect(dirty.meta.stagedMatchesWorktree).toBe('differs');
+    expect(dirty.meta.stagedMatchesWorktree).toEqual({ differs: ['a.txt'] });
 
     git(repo, ['add', 'a.txt']);
     expect(takeSnapshot(repo, { kind: 'index-tree' }).meta.stagedMatchesWorktree).toBe(true);
     expect(takeSnapshot(repo, { kind: 'index-tree' }).identity.oid).not.toBe(staged.identity.oid);
+  });
+
+  it('M1-10: stagedMatchesWorktree reports sorted exact paths capped at 20 (§7.4)', () => {
+    const repo = makeRepo('snapshot-staged-paths-');
+    const files: Record<string, string> = {};
+    for (let i = 0; i < 25; i += 1) {
+      files[`p${String(i).padStart(2, '0')}.txt`] = `staged ${i}\n`;
+    }
+    for (const [rel, content] of Object.entries(files)) {
+      writeFileSync(path.join(repo, rel), content);
+    }
+    git(repo, ['add', '-A']);
+    git(repo, ['commit', '-q', '-m', 'many files']);
+
+    // Modify all 25 tracked files in the worktree without staging them.
+    for (const rel of Object.keys(files)) {
+      writeFileSync(path.join(repo, rel), `worktree ${rel}\n`);
+    }
+    const capped = takeSnapshot(repo, { kind: 'index-tree' });
+    const expected = Object.keys(files).sort().slice(0, 20);
+    expect(capped.meta.stagedMatchesWorktree).toEqual({ differs: expected });
+
+    // Exact paths across edit and deletion, sorted; staging clears them again.
+    const repo2 = makeRepo('snapshot-staged-exact-');
+    writeFileSync(path.join(repo2, 'b.txt'), 'b staged\n');
+    writeFileSync(path.join(repo2, 'a.txt'), 'a staged\n');
+    git(repo2, ['add', '-A']);
+    git(repo2, ['commit', '-q', '-m', 'two files']);
+    writeFileSync(path.join(repo2, 'b.txt'), 'b edit\n');
+    rmSync(path.join(repo2, 'a.txt'));
+    const exact = takeSnapshot(repo2, { kind: 'index-tree' });
+    expect(exact.meta.stagedMatchesWorktree).toEqual({ differs: ['a.txt', 'b.txt'] });
   });
 
   it('an unmerged index makes index-tree fail while worktree-raw still succeeds (§7.4)', () => {

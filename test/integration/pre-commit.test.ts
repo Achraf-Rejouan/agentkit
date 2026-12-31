@@ -143,6 +143,35 @@ describe('git pre-commit integration (spec §14 init/uninstall, §17 M2; M2-R-5)
     expect(git(fx, ['log', '--oneline'])).toContain('passing checks');
   }, 180_000);
 
+  it('M1-10: commit.pre reports staged vs worktree differences and exact paths', async () => {
+    const fx = makeCliFixture('precommit-staged-', {
+      files: { '.agentkit/config.yml': PASS_CONFIG, 'a.txt': 'one\n', 'b.txt': 'two\n' },
+    });
+    await approve(fx);
+    git(fx, ['add', '-A']);
+    // Unstaged edits after staging make the working tree differ from the index.
+    writeFileSync(path.join(fx.repoDir, 'b.txt'), 'two worktree\n');
+    writeFileSync(path.join(fx.repoDir, 'a.txt'), 'one worktree\n');
+    const result = spawnSync(
+      process.execPath,
+      [
+        BOOTSTRAP_PATH,
+        '--agent',
+        'git',
+        '--event',
+        'commit.pre',
+        '--class',
+        'gate',
+      ],
+      { cwd: fx.repoDir, env: fx.env, encoding: 'utf8' },
+    );
+    const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
+    expect(result.status).toBe(0);
+    expect(output).toContain('staged-worktree: differs');
+    expect(output).toContain('working tree');
+    expect(output).toContain('paths=a.txt,b.txt');
+  }, 120_000);
+
   it('M2-R-5: init is idempotent, refuses user hooks, uninstall removes only ours (D6)', () => {
     const fx = makeCliFixture('precommit-idem-', {
       files: { '.agentkit/config.yml': PASS_CONFIG },

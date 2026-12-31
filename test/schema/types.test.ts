@@ -108,6 +108,30 @@ describe('schema types', () => {
     };
 
     expect(treeSnapshotSchema.parse(snapshot)).toEqual(snapshot);
+
+    // E4 / M1-10 (spec §7.4): stagedMatchesWorktree carries a capped path list.
+    const differs = {
+      ...snapshot,
+      meta: { ...snapshot.meta, stagedMatchesWorktree: { differs: ['a.ts', 'src/b.ts'] } },
+    };
+    expect(treeSnapshotSchema.parse(differs)).toEqual(differs);
+    expect(() =>
+      treeSnapshotSchema.parse({
+        ...snapshot,
+        meta: { ...snapshot.meta, stagedMatchesWorktree: 'differs' },
+      }),
+    ).toThrow();
+    expect(() =>
+      treeSnapshotSchema.parse({
+        ...snapshot,
+        meta: {
+          ...snapshot.meta,
+          stagedMatchesWorktree: {
+            differs: Array.from({ length: 21 }, (_, i) => `f${i}`),
+          },
+        },
+      }),
+    ).toThrow();
   });
 
   it('validates reuse verdicts and gate results', () => {

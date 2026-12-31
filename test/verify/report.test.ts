@@ -96,6 +96,33 @@ describe('verify report (spec §14 verify, §17 M2 / U3 report content)', () => 
     ]);
   });
 
+  it('E4/M1-10: pre-commit report warns about staged/worktree differences with paths', () => {
+    const { repoRoot } = fixture('rep-staged-');
+    const subject = takeSnapshot(repoRoot, { kind: 'index-tree' });
+    const staged = {
+      ...subject,
+      meta: { ...subject.meta, stagedMatchesWorktree: { differs: ['src/a.ts', 'z.txt'] } },
+    };
+    const gate: GateResult = {
+      subject: staged,
+      policyDigest: hash('p'),
+      requirementsDigest: hash('r'),
+      items: { t: item({ ok: true }) },
+      verdict: 'satisfied',
+    };
+    const report = buildVerifyReport({
+      outcome: { gate, ran: ['t'], reused: [], fresh: [] },
+      gate,
+      candidates: [],
+    });
+    expect(report.stagedMatchesWorktree).toEqual({ differs: ['src/a.ts', 'z.txt'] });
+    const lines = formatVerifyReport(report);
+    const warning = lines.find((line) => line.includes('staged-worktree'));
+    expect(warning).toBeDefined();
+    expect(warning).toContain('working tree');
+    expect(warning).toContain('paths=src/a.ts,z.txt');
+  });
+
   it('marks reused checks and surfaces trust blocking (spec §10.2)', () => {
     const { subject } = fixture('rep-r-');
     const gate: GateResult = {

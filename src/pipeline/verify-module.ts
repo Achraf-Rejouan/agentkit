@@ -126,7 +126,9 @@ export function createVerifyModule(options: VerifyModuleOptions): HookModule {
       tier === 'stop' ? readGateResults(options.layout, options.repoId, event.session) : [];
     const trusted = options.trust.state === 'trusted';
     const config = trusted ? options.config : { ...options.config, checks: [] };
-    const subject = takeSnapshot(options.repoRoot);
+    const snapshot = (root: string) =>
+      takeSnapshot(root, { kind: event.kind === 'commit.pre' ? 'index-tree' : 'worktree-raw' });
+    const subject = snapshot(options.repoRoot);
     const salt = createSalt(options.layout, options.repoId);
     const outcome = await verifyGate({
       layout: options.layout,
@@ -141,6 +143,7 @@ export function createVerifyModule(options: VerifyModuleOptions): HookModule {
       now: now(),
       ...(options.spawn !== undefined ? { spawn: options.spawn } : {}),
       ...(options.env !== undefined ? { env: options.env } : {}),
+      snapshot,
     });
     const label = trustLabel(options.trust);
     const report = buildVerifyReport({

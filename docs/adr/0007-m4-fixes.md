@@ -57,6 +57,25 @@ remains frozen; spec errata are recorded only in `docs/SPEC_ERRATA.md`.
 - Pinned by adversarial time-bound, equivalence-corpus and cap tests in
   `test/modules/guard/corpus.test.ts` and `test/config/config.test.ts`.
 
+### T4 — Staged vs worktree path list (E4 / M1-10, §7.4)
+
+- `SnapshotMeta.stagedMatchesWorktree` is `true | { differs: string[] }`,
+  schema-capped at 20 sorted paths. `computeStagedMatchesWorktree` collects
+  every tracked path whose raw worktree oid differs from the index oid
+  (unstaged edits, deletions, unmerged/gitlink entries, symlinks, filters/eol)
+  and sorts/truncates to 20.
+- Commit-tier verification uses the `index-tree` subject from the inherited
+  `GIT_INDEX_FILE` (CLI `verify --tier commit` and hook `commit.pre`), and the
+  runner records matching index-tree evidence snapshots. When the working
+  tree differs, the verify report carries
+  `staged-worktree: differs (checks ran on the working tree) paths=...` in
+  both CLI and hook reports.
+- `evidence show|list` uses the matching subject kind: index-tree evidence is
+  fresh only while the worktree still matches the index cleanly, otherwise
+  it falls back to worktree-raw and reports `stale-tree`.
+- Pinned by schema, snapshot cap/exact-path, report, CLI and pre-commit
+  integration tests.
+
 ## Open sections
 
-T4–T7 decisions are appended below as those tasks land.
+T5–T7 decisions are appended below as those tasks land.

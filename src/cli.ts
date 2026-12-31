@@ -356,7 +356,9 @@ async function verifyEngineCommand(tier: Tier): Promise<number> {
     );
   }
 
-  const subject = takeSnapshot(repoRoot);
+  const snapshot = (root: string) =>
+    takeSnapshot(root, { kind: tier === 'commit' ? 'index-tree' : 'worktree-raw' });
+  const subject = snapshot(repoRoot);
   const salt = createSalt(layout, repoId);
   const outcome = await verifyGate({
     layout,
@@ -369,6 +371,7 @@ async function verifyEngineCommand(tier: Tier): Promise<number> {
     repoRoot,
     salt,
     tier,
+    snapshot,
   });
   const candidates = readCandidates(layout, repoId);
   const report = buildVerifyReport({
@@ -663,6 +666,12 @@ function evidenceCommand(action: 'list' | 'show', checkId?: string): number {
   const config = requireConfig(repoRoot);
   const salt = createSalt(layout, repoId);
   const subject = takeSnapshot(repoRoot);
+  let indexSubject;
+  try {
+    indexSubject = takeSnapshot(repoRoot, { kind: 'index-tree' });
+  } catch {
+    indexSubject = undefined; // conflicted index: worktree subject only
+  }
   const contexts = Object.fromEntries(
     config.checks.map((check) => [
       check.id,
@@ -675,6 +684,7 @@ function evidenceCommand(action: 'list' | 'show', checkId?: string): number {
   let items = buildEvidenceReport({
     candidates: readCandidates(layout, repoId),
     subject,
+    ...(indexSubject !== undefined ? { indexSubject } : {}),
     config,
     contexts,
   });

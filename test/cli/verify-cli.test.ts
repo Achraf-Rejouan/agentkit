@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { loadConfig } from '../../src/modules/verify/config.js';
 import {
   appendTrustRecord,
@@ -90,6 +92,22 @@ describe('agentkit verify (spec §14, §10.2; M2-R-3 report content)', () => {
     expect(result.stdout).toContain('gate: verdict=satisfied');
     expect(result.stdout).toContain('check ok: source=ran status=passed');
     expect(countCheckResults(fx)).toBe(1);
+  }, 60_000);
+
+  it('M1-10: verify --tier commit reports staged/worktree differences with exact paths', async () => {
+    const fx = makeCliFixture('verify-cli-staged-', {
+      files: { '.agentkit/config.yml': ONLY_PASS, 'a.txt': 'one\n', 'b.txt': 'two\n' },
+    });
+    await approve(fx);
+    git(fx, ['add', '-A']);
+    git(fx, ['commit', '-q', '-m', 'init']);
+    writeFileSync(path.join(fx.repoDir, 'b.txt'), 'two worktree\n');
+    writeFileSync(path.join(fx.repoDir, 'a.txt'), 'one worktree\n');
+    const result = runCli(fx, ['verify', '--tier', 'commit']);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('staged-worktree: differs');
+    expect(result.stdout).toContain('working tree');
+    expect(result.stdout).toContain('paths=a.txt,b.txt');
   }, 60_000);
 
   it('M2-R-3: a tier-skipped check is reported as not-run with reason', async () => {

@@ -149,8 +149,8 @@ follow-ups are non-blocking unless stated.
 
 - **Sources:** `PROJECT_SPEC.md` §7.4 type: `stagedMatchesWorktree?: true | 'differs'`; §7.4 prose: "…otherwise `'differs'` (unstaged edits **or** filter/eol normalization) **with the path list**"; §15.2 row 991: "partial staging reported `differs`".
 - **Classification:** Spec internal inconsistency (prose requires a path list; the union type cannot carry one).
-- **Status:** **Spec erratum applied in Revision 1.5** (`docs: spec errata rev 1.5`); implementation follow-up open. M1 implemented the pre-errata type exactly: `true | 'differs'`, no paths; tests assert `differs` for an unstaged edit and `true` after staging (§15.2 row 991). Current code (`src/schema/snapshots.ts`, `src/store/snapshot.ts`) still emits/accepts `true | 'differs'` and must be updated to `true | { differs: string[] }` (≤ 20 sorted paths) to conform.
-- **Decision:** Spec now specifies `stagedMatchesWorktree?: true | { differs: string[] /* ≤ 20 */ }` (E4 in `docs/SPEC_ERRATA.md`). Follow-up: compute and report the differing path list, update schema/tests, and keep `differs` meaning partial staging or filter/eol normalization. No capability/claim of conformance until that follow-up lands.
+- **Status:** **Closed.** Spec erratum applied in Revision 1.5 (`docs: spec errata rev 1.5`); implementation completed in `m4-fixes` T4. Code now accepts/emits `true | { differs: string[] }` (≤ 20 sorted paths), commit-tier verification uses index-tree subjects and warns in the report when checks ran on a differing working tree; tests and mutations in ADR-0007 T4.
+- **Decision:** Spec specifies `stagedMatchesWorktree?: true | { differs: string[] /* ≤ 20 */ }` (E4 in `docs/SPEC_ERRATA.md`); `differs` means partial staging or filter/eol normalization.
 
 
 ## M2-01 — Selection method `full` only in M2

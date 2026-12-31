@@ -26,6 +26,8 @@ export interface VerifyReport {
   items: VerifyReportItem[];
   /** `untrusted` when the check-set trust decision blocked all runs (§10.2). */
   trust?: string;
+  /** §7.4 pre-commit: working tree differs from the index subject (E4/M1-10). */
+  stagedMatchesWorktree?: { differs: string[] };
 }
 
 /**
@@ -57,10 +59,12 @@ export function buildVerifyReport(options: {
     }
     items.push(entry);
   }
+  const staged = options.gate.subject.meta.stagedMatchesWorktree;
   return {
     verdict: options.gate.verdict,
     items,
     ...(options.trust !== undefined ? { trust: options.trust } : {}),
+    ...(staged !== undefined && staged !== true ? { stagedMatchesWorktree: staged } : {}),
   };
 }
 
@@ -71,6 +75,11 @@ export function formatVerifyReport(report: VerifyReport): string[] {
     lines.push(`trust: ${report.trust}`);
   }
   lines.push(`gate: verdict=${report.verdict}`);
+  if (report.stagedMatchesWorktree !== undefined) {
+    lines.push(
+      `staged-worktree: differs (checks ran on the working tree) paths=${report.stagedMatchesWorktree.differs.join(',')}`,
+    );
+  }
   for (const item of report.items) {
     const parts = [`check ${item.checkId}:`, `source=${item.source}`];
     if (item.status !== undefined) {
@@ -107,12 +116,19 @@ export interface EvidenceReportItem {
 export function buildEvidenceReport(options: {
   candidates: readonly EvidenceCandidate[];
   subject: TreeSnapshot;
+  /** Current index-tree subject (pre-commit evidence) when it can be taken. */
+  indexSubject?: TreeSnapshot;
   config: ResolvedConfig;
   contexts: Record<string, GateContext | undefined>;
   now?: Date;
   volatileTtlMs?: number;
 }): EvidenceReportItem[] {
   const items: EvidenceReportItem[] = [];
+  const cleanIndex =
+    options.indexSubject !== undefined &&
+    options.indexSubject.meta.stagedMatchesWorktree === true &&
+    options.indexSubject.meta.selection.untrackedCount === 0 &&
+    !options.subject.meta.flags.conflicted;
   for (const candidate of options.candidates) {
     const evidence = candidate.evidence;
     if (evidence === undefined) continue;
@@ -120,10 +136,19 @@ export function buildEvidenceReport(options: {
     const requirement = options.config.requirements.find((r) => r.checkId === checkId);
     const context = options.contexts[checkId];
     if (requirement === undefined || context === undefined) continue;
+    // Commit-tier evidence is recorded against the index-tree subject. It is
+    // reusable for the current worktree only while the worktree still matches
+    // the index exactly; otherwise fall back to worktree-raw and report stale.
+    const subject =
+      evidence.treeBefore.identity.kind === 'index-tree' &&
+      cleanIndex &&
+      options.indexSubject !== undefined
+        ? options.indexSubject
+        : options.subject;
     const verdict = evaluateReuse({
       candidate,
       requirement,
-      subject: options.subject,
+      subject,
       currentExec: context.exec,
       checkMutates: context.mutates,
       ...(options.now !== undefined ? { now: options.now } : {}),

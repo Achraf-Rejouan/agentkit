@@ -104,7 +104,7 @@ $XDG_STATE_HOME/agentkit/            (default ~/.local/state/agentkit; macOS: ~/
 
 - **UNRESOLVED id:** `M1-10`
 - **Section:** `§7.4 Metadata`
-- **Status:** **Applied** in `PROJECT_SPEC.md` Revision 1.5 (`docs: spec errata rev 1.5`). Implementation follow-up remains: `src/schema/snapshots.ts`, `src/store/snapshot.ts` and tests still use `true | 'differs'` without a path list (tracked in `docs/UNRESOLVED.md` M1-10).
+- **Status:** **Applied** in `PROJECT_SPEC.md` Revision 1.5 (`docs: spec errata rev 1.5`) and implemented in `m4-fixes` T4 (`docs/adr/0007-m4-fixes.md`).
 - **Exact current text** (Revision 1.4, line 476):
 
 ```md

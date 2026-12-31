@@ -5,7 +5,7 @@ Last updated: 2026-12-31
 ## Repository / Branch
 
 - **Branch:** `m4-fixes` from `main` @ `2c2f62c`; audit-fixes round
-  T1–T7 in progress (T1 privacy @ `ae3879a`, T2 trust location @ `b063971`, T3 bounded glob in progress).
+  T1–T7 in progress (T1 privacy @ `ae3879a`, T2 trust location @ `b063971`, T3 bounded glob @ `9e7511c`, T4 staged/worktree path list completed; T5–T7 pending).
 - **Main:** `main` @ `2c2f62c` (tag `m4` @ `51e7d64`), pushed.
 - **Base:** `main` previously @ `10fe3f4` (tag `m3`)
 - **M4 commits merged into `main`:** `504fc21` (Guard v1 implementation),
@@ -13,7 +13,7 @@ Last updated: 2026-12-31
   (final M4 hashes), `1afe425` (pre-acceptance hardening code/tests), `1da1d8a`
   (errata consolidation), `7c81982` (M3 manual acceptance docs), `51e7d64`
   (`docs: spec errata rev 1.5`, tag `m4`).
-- **Working tree:** clean on `m4-fixes`; T1–T2 committed, T3–T7 pending.
+- **Working tree:** clean on `m4-fixes`; T1–T4 committed, T5–T7 pending.
   No merge/tag planned for `m4-fixes` (push branch only).
 
 ## Milestone State
@@ -85,15 +85,11 @@ full pipeline p50 145.60 ms.
   pushed; `main` and tags pushed to `origin`.
 - Open items: `docs/UNRESOLVED.md` M4-04 (pre-tool verified and M3 manual
   edit/completion observed on v2.7.0 with scripted local provider, but code
-  capability table/fixtures remain observed only on v2.6.6), M1-10
-  (implementation follow-up: spec now requires `true | { differs: string[] }`,
-  code/tests still use `true | 'differs'`), M3-01 (recorder evidence gaps;
+  capability table/fixtures remain observed only on v2.6.6), M3-01 (recorder evidence gaps;
   capability confidence stays v2.6.6-only), M1-09. M3-03, M4-01 and M4-03
   closed.
 - Tests remain isolated to temp HOME/XDG/state/repos; no new dependencies.
 
 ## Next Action
 
-- Follow-up (not part of this instruction): implement M1-10 path-list carrier
-  conformance; optionally refresh v2.7.0 capability fixtures for M4-04;
-  monitor CI on `main` at `51e7d64`.
+- M1-10 conformance is complete (T4); next audit fixes T5–T7 then gate/push.
