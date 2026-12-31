@@ -212,3 +212,33 @@ HOME/XDG directories; never touch real agent configs or real repositories.
   automated M3/M4 six-command gates in the entries above remain unchanged.
   Committed recorder fixtures and code capability confidence remain
   conservatively `v2.6.6`-only (`M3-01`/`M4-04`).
+
+## 2026-12-31 — M4 audit fixes T1–T7 (`m4-fixes` @ `c603a66` + final docs commit)
+
+- **Environment:** Linux `7.3.11-arch1-2`, Node `v26.15.1`, pnpm `v12.30.1`,
+  isolated temp `HOME`/`XDG_STATE_HOME`/`XDG_CONFIG_HOME` and `/tmp/opencode`
+  fixture roots; no real agent configs or repositories touched.
+- **Commands run** (observed 2026-12-31, all exit 0):
+  - `pnpm install --frozen-lockfile` — green (`Lockfile is up to date`,
+    supply-chain policies pass; no new dependencies).
+  - `pnpm typecheck` — green (`tsc --project tsconfig.json --noEmit`).
+  - `pnpm lint` — green (`eslint src test`).
+  - `pnpm depcheck` — green (`no dependency violations found (86 modules, 423
+    dependencies cruised)`).
+  - `pnpm test` — **77 test files passed, 603 tests passed** (includes lock
+    project; 0 skipped).
+  - `pnpm build` — green (`tsc --project tsconfig.build.json && node
+    scripts/build-hook.mjs`).
+- **Mutations (audit fixes):** 12 planned / 12 run / 12 caught, each run as an
+  isolated source mutation with targeted tests, then restored:
+  T1-M1 persist `ext` (2 failed), T1-M2 skip `<abs>` (2), T1-M3 skip
+  repo-relative (3), T2-M1 legacy trust read (7), T3-M1 remove glob caps (5),
+  T3-M2 recursive matcher (adversarial timing), T4-M1 remove 20-path cap (1),
+  T4-M2 suppress staged-worktree warning (2), T5-M1 all versions observed (3),
+  T5-M2 `session.created` observed (3), T6-M1 darwin `ESRCH` ambiguous (2),
+  T6-M2 remove `commit.pre` deny override (1). Historical M4 remains 19/19.
+- **Notes:** `PROJECT_SPEC.md` and `MASTER_IMPLEMENTATION_PROMPT.md` were not
+  edited; E7/E8 are recorded as **Proposed** in `docs/SPEC_ERRATA.md`.
+  `docs/progress/M4-test-matrix.md` has audit rows T1–T6 all `done` and
+  `MISSING: none`. Branch `m4-fixes` pushed to `origin/m4-fixes`; no merge or
+  tag performed.

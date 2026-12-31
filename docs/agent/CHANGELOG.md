@@ -3,6 +3,33 @@
 Human-readable history for agents and maintainers. Detailed phase evidence is
 in `docs/progress/M*.md`, test matrices, ADRs, and Git history.
 
+## Unreleased (branch `m4-fixes` from `main` @ `2c2f62c`, commits `0576e1c`..`c603a66` + final docs commit)
+
+### M4 audit fixes (T1–T7)
+
+- T1 privacy: adapter unknown fields/`ext` never persisted; stored excerpts
+  sanitize repo root to repo-relative, home to `~`, other absolute paths to
+  `<abs>`.
+- T2 trust location: user-level `layout.trustStreamPath` with own lock/chain
+  verification; no migration; legacy per-repo approvals untrusted; doctor
+  reports location.
+- T3 bounded glob: iterative DP matcher plus config caps (≤256 chars, ≤4 `**`)
+  with clear `ConfigError` messages.
+- T4 staged vs worktree: `stagedMatchesWorktree?: true | { differs: string[] }`
+  (sorted, capped at 20); commit-tier uses index-tree subject and warns when
+  checks ran on a differing working tree.
+- T5 capabilities: OpenCode `2.7.0` marks exactly the recorded observed hooks
+  (`tool.execute.before`, `tool.execute.after`, `experimental.idle`) observed;
+  `2.6.6` retained; `session.created` and unrecorded versions assumed;
+  doctor/planner show per-version confidence.
+- T6 errata: E7 macOS ESRCH/macOS-identity prose and E8 `commit.pre` failure
+  note recorded as **Proposed** in `docs/SPEC_ERRATA.md` (spec untouched) with
+  explicit darwin-ESRCH and commit.pre verify-crash deny tests.
+- T7 backlog docs: post-V1 package-manager script-body inspection; won't-fix
+  library-side trust-append TTY enforcement.
+- Gate: six Linux commands green, 77 files / 603 tests, audit mutations 12/12
+  caught (historical M4 19/19); branch `m4-fixes` pushed, no merge/tag.
+
 ## Unreleased (branch `m4-guard`, commits `504fc21`, `a1ea238`, `45d5342`, `4ea56ef`, `1afe425` + follow-up docs commit)
 
 ### M4 Guard v1

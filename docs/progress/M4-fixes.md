@@ -11,8 +11,8 @@ test-first from spec text, mutations, six Linux gates, docs; no merge/tag.
 - [x] T4 Staged vs worktree path-list carrier (`true | { differs: string[] }`)
 - [x] T5 Capabilities on OpenCode 2.7.0 (observed only where observed)
 - [x] T6 Errata E7/E8 (docs only for spec) + explicit tests
-- [ ] T7 Backlog docs
-- [ ] GATE: six Linux commands, mutation table, SSOT, push `m4-fixes`
+- [x] T7 Backlog docs
+- [x] GATE: six Linux commands, mutation table, SSOT, push `m4-fixes`
 
 ## T1 — Privacy (§13.5, §11.2)
 
@@ -113,3 +113,33 @@ test-first from spec text, mutations, six Linux gates, docs; no merge/tag.
   `commit.pre`).
 - Mutations (isolated, restored): T6-M1 darwin ESRCH → ambiguous — caught by
   liveness tests; T6-M2 remove `commit.pre` deny override — caught by E8/T6.
+
+## GATE — Linux six commands, mutations, docs, push
+
+- Environment: Linux `7.3.11-arch1-2`, Node `v26.15.1`, pnpm `v12.30.1`;
+  test fixtures isolated to `/tmp/opencode` temp HOME/XDG/state/repos.
+- Observed six commands (exit 0): `pnpm install --frozen-lockfile` (lockfile
+  up to date), `pnpm typecheck`, `pnpm lint`, `pnpm depcheck` (86 modules / 423
+  dependencies, no violations), `pnpm test` (**77 test files / 603 tests
+  passed**), `pnpm build`.
+- Mutation table (isolated source mutation + targeted test, restored after
+  each; 12/12 caught):
+
+| ID | Mutation | Caught by |
+|---|---|---|
+| T1-M1 | Persist adapter `ext` in log | privacy tests (2) |
+| T1-M2 | Skip `<abs>` path rewrite | sanitizer tests (2) |
+| T1-M3 | Skip repo-relative path rewrite | sanitizer tests (3) |
+| T2-M1 | Read legacy per-repo trust stream | trust tests (7) |
+| T3-M1 | Remove glob length/`**` caps | config tests (5) |
+| T3-M2 | Restore recursive glob matcher | adversarial timing test |
+| T4-M1 | Remove 20-path `differs` cap | snapshot cap test |
+| T4-M2 | Suppress staged-worktree report warning | report + CLI tests |
+| T5-M1 | Mark all agent versions observed | adapter/planner/doctor tests (3) |
+| T5-M2 | Mark unobserved `session.created` observed | adapter/planner/doctor tests (3) |
+| T6-M1 | Classify darwin `ESRCH` as ambiguous | liveness tests (2) |
+| T6-M2 | Remove `commit.pre` verify-failure deny override | E8/T6 pipeline test |
+
+- Docs/SSOT updated: test matrix, `docs/UNRESOLVED.md`, `docs/adr/0007-m4-fixes.md`,
+  `docs/agent/{VALIDATION,CURRENT_STATE,TASKS,DECISIONS,SESSION_HANDOFF,CHANGELOG}.md`.
+- Branch `m4-fixes` pushed to `origin/m4-fixes`; no merge or tag performed.

@@ -10,15 +10,15 @@ Do not edit files listed under another active task's scope.
 
 ## Active Tasks and File Ownership
 
-Currently **no task is claimed by another active worktree**. M4 is complete on
-branch `m4-guard` (repo root, pushed to `origin/m4-guard`) and remains
-unmerged per instructions.
+Currently **no task is claimed by another active worktree**. M4 is merged to
+`main` and tagged `m4`; audit fixes T1–T7 are complete on `m4-fixes` (pushed
+to `origin/m4-fixes`, not merged or tagged).
 
 | Task ID | Status | Owner | Worktree / branch | Scope / files | Notes |
 |---|---|---|---|---|---|
 | `M4` | done | current session | `m4-guard` / repo root | `src/modules/guard/**`, `src/modules/doctor*.ts`, `src/pipeline/**`, `src/hook/**`, `src/adapters/opencode/**`, `src/schema/**`, `src/store/git.ts`, `src/cli.ts`, `docs/adr/0006-m4-guard.md`, `docs/progress/M4*`, `docs/M4-manual-acceptance.md`, `docs/SPEC_ERRATA.md`, tests | Guard v1 per D1–D7; matrix all `done`; 19/19 mutations caught (12 original + 7 follow-up); real canary verified OpenCode 2.7.0; commits `504fc21`, `a1ea238`, `45d5342`, `4ea56ef`, `1afe425` + follow-up docs commit on `m4-guard` |
 | `M4-HARDEN` | done | current session | `m4-guard` / repo root | `src/store/git.ts`, `test/store/git.test.ts`, `test/integration/m4-u4.test.ts`, `test/modules/guard/shortcuts.test.ts`, `docs/SPEC_ERRATA.md`, docs | Cat-file oid 40/64 pre-spawn validation and option/non-blob/oid refusal; whole-store shortcut privacy grep; 7/7 follow-up mutations caught; errata consolidated; 76 files / 580 tests green (`1afe425`) |
-| `M4-FIXES` | in-progress | current session | `m4-fixes` / repo root | T1–T7: `src/adapters/opencode/**`, `src/schema/**`, `src/pipeline/**`, `src/modules/**`, `src/store/**`, `src/cli.ts`, tests, `docs/**` | Audit-fixes round: T1–T7 done: privacy, trust location, bounded glob, staged/worktree path list, 2.7.0 capability confidence, errata E7/E8 + tests, backlog docs (ADR-0007 T1–T7); final gate/push pending |
+| `M4-FIXES` | done | current session | `m4-fixes` / repo root | T1–T7: `src/adapters/opencode/**`, `src/schema/**`, `src/pipeline/**`, `src/modules/**`, `src/store/**`, `src/cli.ts`, tests, `docs/**` | Audit-fixes round complete: T1–T7 done (privacy, trust location, bounded glob, staged/worktree path list, 2.7.0 capability confidence, errata E7/E8 + tests, backlog docs; ADR-0007 T1–T7); six Linux gates green (77 files / 603 tests); 12/12 audit mutations caught; `m4-fixes` pushed, no merge/tag |
 
 ## Backlog / Follow-ups
 

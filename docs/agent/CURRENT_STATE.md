@@ -4,8 +4,12 @@ Last updated: 2026-12-31
 
 ## Repository / Branch
 
-- **Branch:** `m4-fixes` from `main` @ `2c2f62c`; audit-fixes round
-  T1–T7 in progress (T1 privacy @ `ae3879a`, T2 trust location @ `b063971`, T3 bounded glob @ `9e7511c`, T4 staged/worktree path list @ `e6c45f9`, T5 v2.7.0 capability confidence @ `b3c93a4`, T6 errata E7/E8 + explicit tests completed; T7/docs done, final gate/push pending).
+- **Branch:** `m4-fixes` from `main` @ `2c2f62c`; audit-fixes round T1–T7
+  complete and pushed to `origin/m4-fixes` (`0576e1c` claim/T7 backlog,
+  `ae3879a` T1 privacy, `b063971` T2 trust location, `0fc1be1` state docs,
+  `9e7511c` T3 bounded glob, `e6c45f9` T4 staged/worktree path list,
+  `b3c93a4` T5 v2.7.0 capability confidence, `c603a66` T6 errata E7/E8 +
+  tests, plus final gate/SSOT docs commit).
 - **Main:** `main` @ `2c2f62c` (tag `m4` @ `51e7d64`), pushed.
 - **Base:** `main` previously @ `10fe3f4` (tag `m3`)
 - **M4 commits merged into `main`:** `504fc21` (Guard v1 implementation),
@@ -13,8 +17,9 @@ Last updated: 2026-12-31
   (final M4 hashes), `1afe425` (pre-acceptance hardening code/tests), `1da1d8a`
   (errata consolidation), `7c81982` (M3 manual acceptance docs), `51e7d64`
   (`docs: spec errata rev 1.5`, tag `m4`).
-- **Working tree:** clean on `m4-fixes`; T1–T6 committed, final gate/push pending.
-  No merge/tag planned for `m4-fixes` (push branch only).
+- **Working tree:** clean on `m4-fixes`; T1–T7 committed, six Linux gates
+  green, audit mutations 12/12 caught. No merge/tag performed for `m4-fixes`
+  (branch pushed only).
 
 ## Milestone State
 
@@ -25,6 +30,7 @@ Last updated: 2026-12-31
 | M2 Verification engine | Complete (tag `m2`) | `docs/progress/M2.md`, `docs/adr/0004` |
 | M3 Hook path + OpenCode adapter | Complete (tag `m3` @ `10fe3f4`); manual acceptance observed on real OpenCode `v2.7.0` (scripted local mock provider) | `docs/progress/M3.md`, ADR-0005; matrix all `done`; `docs/M3-manual-acceptance.md` |
 | M4 Guard v1 | Complete, merged to `main` and tagged `m4` (`51e7d64`) | `docs/progress/M4.md`, `docs/adr/0006-m4-guard.md`, `docs/progress/M4-test-matrix.md`, `docs/M4-manual-acceptance.md`, `docs/SPEC_ERRATA.md` |
+| M4 audit fixes T1–T7 | Complete on branch `m4-fixes`, pushed; not merged/tagged | `docs/adr/0007-m4-fixes.md`, `docs/progress/M4-fixes.md`, `docs/progress/M4-test-matrix.md` (audit rows `done`) |
 
 ## M4 Implementation Summary
 
@@ -68,13 +74,15 @@ Last updated: 2026-12-31
 
 ## Verification Snapshot
 
-See `docs/agent/VALIDATION.md` (2026-12-30 entries, including pre-acceptance
-hardening). Observed on `m4-guard` at `1afe425` (docs-only changes after the
-gate): `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`,
-`pnpm depcheck`, `pnpm test` (76 files / 580 tests passed), `pnpm build` — all
-green. Mutations: 19 planned / 19 run / 19 caught (12 previous M1–M12 + 7
-follow-up H1–H7). Bench (non-gating, n=10): bootstrap fallback p50 35.88 ms,
-full pipeline p50 145.60 ms.
+See `docs/agent/VALIDATION.md` (2026-12-31 M4 audit fixes entry; 2026-12-30
+entries for M4/M3). Observed on `m4-fixes` at `c603a66` (+ final docs commit):
+Linux `7.3.11-arch1-2`, Node `v26.15.1`, pnpm `v12.30.1`:
+`pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`,
+`pnpm depcheck` (86 modules / 423 dependencies, no violations),
+`pnpm test` (**77 files / 603 tests passed**), `pnpm build` — all exit 0.
+Mutations: audit fixes **12 planned / 12 run / 12 caught** (T1-M1..T6-M2);
+historical M4 **19/19** (12 M1–M12 + 7 H1–H7). Real OpenCode v2.7.0 manual
+acceptance and canary recorded (2026-12-30); E7/E8 proposed errata not applied.
 
 ## Constraints / Active Deferred Items
 
@@ -82,14 +90,20 @@ full pipeline p50 145.60 ms.
   the explicitly authorized Revision 1.5 errata (`docs: spec errata rev 1.5`);
   E4–E6 applied, E1–E3 carried from Revision 1.4.
 - `m4-guard` merged to `main` (fast-forward to `51e7d64`), tag `m4` created and
-  pushed; `main` and tags pushed to `origin`.
-- Open items: `docs/UNRESOLVED.md` M4-04 (pre-tool verified and M3 manual
-  edit/completion observed on v2.7.0 with scripted local provider, but code
-  capability table/fixtures remain observed only on v2.6.6), M3-01 (recorder evidence gaps;
-  capability confidence stays v2.6.6-only), M1-09. M3-03, M4-01 and M4-03
-  closed.
+  pushed; `m4-fixes` pushed to `origin/m4-fixes` only (not merged or tagged).
+- Open items: `docs/UNRESOLVED.md` M1-09 (`partialPaths` semantics) remains
+  open; M4-FIX-E7/E8 are **proposed** spec errata (E7/E8 in
+  `docs/SPEC_ERRATA.md`, spec frozen/untouched; implementation/tests conform).
+  M1-10 closed by T4; M4-04 and M3-01 closed by T5: OpenCode `2.6.6`/`2.7.0`
+  mark exactly the three recorded hooks observed; `session.created` and
+  unrecorded versions stay assumed. M3-03, M4-01, M4-03 closed.
+- Backlog: `M4-FIX-PM-SCRIPTS` todo (post-V1 package-manager script-body
+  inspection); `M4-FIX-TRUST-TTY` won't-fix (library-side trust-append TTY;
+  same-user limitation).
 - Tests remain isolated to temp HOME/XDG/state/repos; no new dependencies.
 
 ## Next Action
 
-- T6 errata E7/E8 + explicit tests are complete; next final six-command gate, mutation table, matrix/VALIDATION/SSOT updates and push `m4-fixes`.
+- `m4-fixes` is ready for maintainer review and ff-only merge into `main`;
+  no merge or tag was performed in this session. See final report for exact
+  commands.

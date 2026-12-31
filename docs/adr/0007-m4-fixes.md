@@ -109,6 +109,16 @@ remains frozen; spec errata are recorded only in `docs/SPEC_ERRATA.md`.
   `test/pipeline/pipeline.test.ts` E8/T6 verify-module crash at `commit.pre`
   denies the commit.
 
+### T7 — Backlog documentation only
+
+- Added post-V1 backlog item `M4-FIX-PM-SCRIPTS`: one-level inspection of
+  package-manager script bodies in Guard (e.g. npm/pnpm/yarn script bodies
+  beyond the configured check-set trust digest).
+- Added won't-fix `M4-FIX-TRUST-TTY`: trust-append TTY enforcement stays in
+  the CLI, not the library, because the same-user adversary limitation makes
+  library-side TTY enforcement ineffective.
+- Docs only (`docs/agent/TASKS.md`); no code or tests changed.
+
 ## Open sections
 
-T7 decision is appended below.
+None (T1–T7 complete; E7/E8 remain proposed errata for the frozen spec).

@@ -16,7 +16,7 @@ scope are tracked in `docs/UNRESOLVED.md`.
 | `0004` | M2 verification engine | Accepted/complete | Config, runner, evidence, reuse, gate, trust, pre-commit |
 | `0005` | M3 OpenCode-first hook path | Accepted; implementation notes Phases A–E appended | Adapter, bootstrap, pipeline, plugin, doctor, bench |
 | `0006` | M4 Guard v1 | Accepted; implementation notes Phases A–D appended | Rules/parser, trust/tamper/shortcuts, pre-tool plugin, live canary, truth, `policy test` |
-| `0007` | M4 audit fixes (T1–T7) | Accepted (in progress) | T1 privacy, T2 trust location, T3 bounded glob, T4 snapshot carrier, T5 capabilities confidence, T6 errata E7/E8 + tests, T7 backlog |
+| `0007` | M4 audit fixes (T1–T7) | Accepted (complete) | T1 privacy, T2 trust location, T3 bounded glob, T4 snapshot carrier, T5 capabilities confidence, T6 errata E7/E8 + tests, T7 backlog |
 
 ADR-0005 D1–D10 summarize M3 decisions: OpenCode first; no
 `tool.execute.before` in M3; one self-contained `in-process-plugin` with
@@ -78,10 +78,11 @@ See `docs/UNRESOLVED.md` for full text:
   on v2.7.0; code capability table marks those three hooks observed for
   `2.6.6`/`2.7.0` with per-version doctor/planner confidence. E6 wording
   applied in Revision 1.5.
-- `M1-10` spec erratum E4 (`stagedMatchesWorktree` path-list carrier) applied
-  in Revision 1.5; implementation follow-up remains because code still emits
-  `true | 'differs'` without paths. M1-05/M1-06/M1-08 are applied errata
-  (E1–E3, Revision 1.4).
+- `M1-10` closed by T4: E4 applied in Revision 1.5 and implementation/tests
+  now emit/accept `true | { differs: string[] }` (≤20 sorted paths).
+  `M1-05`/`M1-06`/`M1-08` are applied errata (E1–E3, Revision 1.4).
+- E7/E8 are **proposed** errata in `docs/SPEC_ERRATA.md` (spec frozen; not
+  applied); implementation/tests already follow them. `M1-09` remains open.
 
 ## Adding a Decision
 

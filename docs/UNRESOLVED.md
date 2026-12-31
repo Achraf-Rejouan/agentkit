@@ -215,3 +215,18 @@ follow-ups are non-blocking unless stated.
 - **Classification:** Observed limitation / honest confidence.
 - **Status:** **Closed** (2026-12-31, `m4-fixes` T5). The M4 live canary verified the pre-tool block signal on installed OpenCode `v2.7.0` (marker absent + denial text; doctor `truth=verified; blocking=blocking`). Real OpenCode `v2.7.0` manual acceptance (scripted local OpenAI-compatible mock provider) recorded edit feedback (`tool.execute.after`) and bounded completion re-prompt (`experimental.idle`) in `docs/M3-manual-acceptance.md`. `opencodeCapabilities` now marks exactly those three hooks `observed` for `2.7.0` (and keeps the same three observed for `2.6.6`), with `session.created` and unrecorded versions `assumed`; `doctor` and the planner show per-version confidence. Spec wording changes E6 are applied in Revision 1.5 (`docs: spec errata rev 1.5`).
 - **Decision:** Capability confidence is version-aware for `2.6.6` and `2.7.0` for observed hooks only; recorder fixtures remain v2.6.6-only, and pre-tool truth remains version-checked via BlockStatus (`verified` only for the exact verified version, `stale` after upgrade). Unrecorded versions stay entirely `assumed`.
+
+
+## M4-FIX-E7 — Proposed spec erratum: macOS liveness prose vs ESRCH-dead
+
+- **Sources:** `PROJECT_SPEC.md` §6.4.2 paragraph after table, §18.1 limitation 12 final bullet, Appendix A lock bullet; `docs/SPEC_ERRATA.md` E7; ADR-0007 T6.
+- **Classification:** Spec prose inconsistency (the §6.4.2 table, §6.4.6 (A1) and `src/store/process.ts` already treat `ESRCH` as `dead` on every platform).
+- **Status:** **Proposed** — not applied to frozen `PROJECT_SPEC.md`; implementation and explicit test already conform (`test/store/liveness.test.ts` E7/T6 runs on Linux via injected readers).
+- **Decision:** `kill(pid, 0)` returning `ESRCH` means `dead` on every platform including macOS (`P` takeover; `M` fail `lock-mutex-blocked`). The macOS `ps` identity check only confirms `live` (within 5 s) or reports `ambiguous`; it never yields `pid-reused`. A reused-PID or unreadable macOS identity is `ambiguous`, never taken over automatically, and needs `log unlock`. Exact current/replacement text is in `docs/SPEC_ERRATA.md` E7.
+
+## M4-FIX-E8 — Proposed spec erratum note: §12.3 commit.pre failure direction
+
+- **Sources:** `PROJECT_SPEC.md` §12.3 failure table; `docs/SPEC_ERRATA.md` E8; ADR-0007 T6.
+- **Classification:** Failure-policy clarification note.
+- **Status:** **Proposed** — not applied to frozen `PROJECT_SPEC.md`; implementation and explicit test already conform (`test/pipeline/pipeline.test.ts` E8/T6).
+- **Decision:** At `commit.pre`, an `unverified` verify result blocks the commit (the verify CLI exits 20 for `unverified`; the Git pre-commit hook denies), and a verify-module crash/timeout/invalid output contributes `unverified` and denies the commit (`verify-unavailable`). Exact current/replacement text is in `docs/SPEC_ERRATA.md` E8.

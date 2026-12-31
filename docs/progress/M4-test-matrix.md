@@ -66,3 +66,35 @@ Previously planned/run/caught: M1–M12 in `docs/progress/M4.md` (12/12 caught).
 Total mutation table: 12 previous + 7 follow-up = 19 planned, 19 run, 19 caught.
 
 **MISSING: none** (verified at end of M4).
+
+## Audit fixes (`m4-fixes` T1–T6)
+
+| ID | Requirement (spec / erratum) | Planned test(s) | Status |
+|---|---|---|---|
+| T1-PRIV | Adapter unknown fields/`ext` never reach log/evidence/blob/report; excerpt paths repo-relative / `~` / `<abs>` (§13.5, §11.2) | `test/security/privacy-persistence.test.ts` + `test/schema/redact.test.ts` + `test/verify/runner.test.ts` | done |
+| T2-TRUST | Trust stream at user-level `layout.trustStreamPath` with own lock/verification; no migration; legacy approvals untrusted; doctor reports location (§6.1, §10.2) | `test/verify/trust.test.ts` + `test/modules/guard/trust.test.ts` + `test/cli/doctor.test.ts` + `test/cli/trust-agent-config.test.ts` | done |
+| T3-GLOB | Iterative DP glob matcher bounded by construction; config caps ≤256 chars and ≤4 `**` with clear config errors (§10.1) | `test/modules/guard/corpus.test.ts` + `test/config/config.test.ts` | done |
+| T4-STAGED | `stagedMatchesWorktree` is `true \| { differs: string[] }` (≤20 sorted); commit-tier uses index-tree and warns on working-tree run (E4 / M1-10, §7.4) | `test/schema/types.test.ts` + `test/store/snapshot.test.ts` + `test/verify/report.test.ts` + `test/cli/verify-cli.test.ts` + `test/integration/pre-commit.test.ts` | done |
+| T5-CAPS | OpenCode 2.7.0 observed only for recorded pre-tool block, U1 edit feedback, U2 completion feedback-retry; 2.6.6 retained; session.start/unrecorded assumed; doctor/planner show confidence per version (§11.2/§11.5) | `test/adapters/opencode.test.ts` + `test/pipeline/planner.test.ts` + `test/cli/doctor.test.ts` | done |
+| T6-E7 | Darwin `ESRCH` is dead via injected readers (runs on Linux); macOS identity never yields `pid-reused`; reused/unreadable is `ambiguous` (§6.4.2, §18.1, Appendix A) | `test/store/liveness.test.ts` | done |
+| T6-E8 | Verify-module crash/timeout/invalid at `commit.pre` denies the commit; unverified blocks (exit 20) (§12.3) | `test/pipeline/pipeline.test.ts` | done |
+
+### Audit-fixes mutations (planned/run/caught)
+
+| ID | Mutation | Planned | Run | Caught |
+|---|---|---|---|---|
+| T1-M1 | Persist adapter `ext` | yes | yes | yes |
+| T1-M2 | Skip `<abs>` rewrite | yes | yes | yes |
+| T1-M3 | Skip repo-relative rewrite | yes | yes | yes |
+| T2-M1 | Read legacy per-repo trust | yes | yes | yes |
+| T3-M1 | Remove glob caps | yes | yes | yes |
+| T3-M2 | Restore recursive matcher | yes | yes | yes |
+| T4-M1 | Remove path-list cap | yes | yes | yes |
+| T4-M2 | Suppress staged-worktree warning | yes | yes | yes |
+| T5-M1 | Mark all versions observed | yes | yes | yes |
+| T5-M2 | Mark `session.created` observed | yes | yes | yes |
+| T6-M1 | Darwin `ESRCH` ambiguous | yes | yes | yes |
+| T6-M2 | Remove `commit.pre` deny override | yes | yes | yes |
+
+Audit-fixes total: 12 planned / 12 run / 12 caught. Historical M4 total:
+19 planned / 19 run / 19 caught. **MISSING: none.**

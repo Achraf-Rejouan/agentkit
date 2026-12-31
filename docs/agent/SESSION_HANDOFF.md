@@ -1,98 +1,72 @@
 # Session Handoff
 
-- **Date / agent:** 2026-12-30/31 / OpenCode (M4 Guard v1, M3 manual acceptance, spec errata rev 1.5)
-- **Branch / HEAD:** `main` @ `51e7d64` (tag `m4`), fast-forwarded from
-  `m4-guard` and pushed to `origin/main`; tags `m0`–`m4` and `spec-v1.3`.
-  M4 implementation `504fc21`, tests `a1ea238`, docs `45d5342`/`4ea56ef`,
-  hardening code/tests `1afe425`, errata consolidation `1da1d8a`, M3 manual
-  acceptance docs `7c81982`, spec errata `51e7d64` (`docs: spec errata rev 1.5`).
+- **Date / agent:** 2026-12-31 / OpenCode (M4 audit-fixes round T1–T7)
+- **Branch / HEAD:** `m4-fixes` from `main` @ `2c2f62c`; commits `0576e1c`
+  (claim/T7 backlog), `ae3879a` (T1), `b063971` (T2), `0fc1be1` (state docs),
+  `9e7511c` (T3), `e6c45f9` (T4), `b3c93a4` (T5), `c603a66` (T6), plus final
+  gate/SSOT docs commit; pushed to `origin/m4-fixes` (no merge/tag).
 - **Worktree:** repo root `/home/achraf_rejouan/Downloads/Projects/agentkit`
-- **Working tree state:** clean; `main` pushed with tags. `gh run list
-  --branch m4-guard --limit 3` showed the latest `m4-guard` CI run (`1da1d8a`)
-  completed `success`; merge was `--ff-only`.
-- **Assigned task ID / status:** `M3-MANUAL`, `M4-ERRATUM`, `M4-MERGE` done.
+- **Working tree state:** clean on `m4-fixes` after final docs commit.
+- **Assigned task ID / status:** `M4-FIXES` done (T1–T7 complete).
 
 ## Completed This Session
 
-- Implemented M4 Guard v1 per ADR-0006 D1–D7: shell parser/bounded rules,
-  profiles and degraded decisions, policy test, agent-config trust/tamper,
-  shortcut detection, hardened `cat-file blob`, TTY-only approval CLI,
-  OpenCode pre-tool subscription, planner/doctor configured-vs-verified truth,
-  persisted BlockStatus, consented isolated live canary and doctor
-  provenance/truth/anchor output.
-- Added tests: `test/modules/guard/*`, `test/cli/policy-test.test.ts`,
-  `test/cli/trust-agent-config.test.ts`, `test/cli/doctor-live.test.ts`,
-  `test/integration/m4-u4/u5/u6.test.ts`, plus extensions to adapter/doctor/
-  planner/git/hook tests. Test matrix all rows `done`, no `MISSING`.
-- Pre-acceptance hardening (`1afe425`):
-  - `src/store/git.ts` cat-file oid validated as exactly 40 or 64 lowercase
-    hex **before spawning**; leading `-`, whitespace/NUL, `--batch`,
-    `--batch-check`, `--filters`, `--textconv`, `-p`, `-t`, extra args and
-    tree/commit/tag oids refused; clean-filter/textconv sentinels never run.
-  - `test/store/git.test.ts` adds pre-spawn fake-git sentinel, non-blob oid,
-    filter/textconv and validation tests (76 files / 580 tests final).
-  - `test/integration/m4-u4.test.ts` recursively greps the whole state store
-    after the U4 run for secret test contents and added lines.
-  - `docs/SPEC_ERRATA.md` consolidates every proposed spec erratum E1–E6.
-- Ran required mutations in isolated copies and restored each: 19/19 caught
-  (original M1–M12 + follow-up H1–H7).
-- Ran M3 manual acceptance on real OpenCode v2.7.0 in an isolated `/tmp`
-  scratch with isolated HOME/XDG/state/data and a scripted local
-  OpenAI-compatible mock LLM provider:
-  - U1: edit feedback contained `[agentkit]` / `edit-checks-failed` after the
-    bad edit; model fixed `notes.md` to `good content`; `turn.end` passed via
-    reused lint evidence; exit 0.
-  - U2: bounded completion re-prompt capped at 3 attempts (deny, deny, allow
-    with `flags: [unverified]`, `loop-cap`, gate unsatisfied); no fourth request;
-    exit 0.
-  - `doctor --live`: printed plan and consent message, exit 0.
-  - `doctor --live --yes` with local scripted provider config:
-    `live canary: verified agent=opencode version=2.7.0 marker=absent denialText=yes exitCode=0`;
-    BlockStatus persisted `truth=verified`, `verifiedAgentVersion=2.7.0`,
-    `exitCode=2`; subsequent `doctor` reported verified blocking and `flags: none`.
-  - Full evidence recorded in `docs/M3-manual-acceptance.md` and the
-    2026-12-30 entry in `docs/agent/VALIDATION.md`; M3-03 closed.
-- Applied frozen-spec errata E4/E5/E6 from `docs/SPEC_ERRATA.md` into
-  `PROJECT_SPEC.md` and `MASTER_IMPLEMENTATION_PROMPT.md` (Revision 1.5
-  amendment + errata) with explicit user authorization.
+- T1 privacy: strip adapter `ext` at log boundary; sanitize stored excerpt
+  paths (repo-relative, `~`, `<abs>`); whole-store privacy canaries.
+- T2 trust: user-level `layout.trustStreamPath` with own lock and chain
+  verification; no migration; legacy approvals untrusted; doctor location.
+- T3 glob: iterative DP matcher O(path × pattern); config caps ≤256 chars and
+  ≤4 `**` with clear `ConfigError`.
+- T4 staged/worktree: `stagedMatchesWorktree?: true | { differs: string[] }`
+  (sorted, ≤20); commit-tier uses index-tree subject; report warns
+  `staged-worktree: differs (checks ran on the working tree) paths=...`.
+- T5 capabilities: OpenCode `2.7.0` observed only for recorded pre-tool block
+  (live canary), U1 edit feedback, U2 completion feedback-retry; `2.6.6`
+  retained; `session.created` and unrecorded versions assumed; doctor/planner
+  show per-version confidence; `docs/M3-manual-acceptance.md` records matrix.
+- T6 errata: E7 (macOS liveness prose: ESRCH dead every platform; macOS
+  identity only confirms `live`, never `pid-reused`; reused/unreadable
+  `ambiguous` needs `log unlock`) and E8 (§12.3 commit.pre unverified blocks /
+  verify crash denies) added as **Proposed** to `docs/SPEC_ERRATA.md` with
+  exact current/replacement text; explicit darwin-ESRCH and commit.pre
+  verify-crash tests.
+- T7 backlog docs: `M4-FIX-PM-SCRIPTS` (post-V1 package-manager script-body
+  inspection) and `M4-FIX-TRUST-TTY` (won't-fix library-side TTY; same-user).
 
 ## Verification Actually Run
 
-See `docs/agent/VALIDATION.md` 2026-12-30 entries. Linux 7.3.11-arch1-2, Node
-v26.15.1, pnpm v12.30.1: install, typecheck, lint, depcheck (86 modules / 421
-dependencies), test (76 files / 580 tests passed), build all exit 0;
-benchmark non-gating p50 35.88 ms bootstrap / 145.60 ms pipeline. Mutations 19
-planned / 19 run / 19 caught. Real M4 canary verified 2.7.0; M3 manual
-acceptance on real OpenCode 2.7.0 recorded. No real agent configs/repos touched.
+- 2026-12-31 six Linux commands (exit 0; details in
+  `docs/agent/VALIDATION.md`): `pnpm install --frozen-lockfile`,
+  `pnpm typecheck`, `pnpm lint`, `pnpm depcheck` (86 modules / 423 deps),
+  `pnpm test` (**77 files / 603 tests passed**), `pnpm build`.
+- Mutations: audit fixes **12 planned / 12 run / 12 caught** (T1-M1..T6-M2,
+  each isolated and restored); historical M4 19/19 remains.
+- Test matrix audit rows T1–T6 all `done`, `MISSING: none`.
 
 ## Next Action
 
-- No pending instructed work. Follow-ups: implement M1-10 `stagedMatchesWorktree`
-  path-list carrier conformance; optionally refresh v2.7.0 capability fixtures
-  for M4-04; monitor CI on `main` at `51e7d64`.
+1. Maintainer review of branch `m4-fixes` (pushed to `origin/m4-fixes`).
+2. When approved, fast-forward `main` and push/tag per final report commands;
+   no merge/tag was performed here.
 
 ## Blockers / Open Questions / Risks
 
-- `M4-04`: pre-tool verified and M3 manual edit/completion observed on v2.7.0
-  (scripted local provider), but committed recorder fixtures and the code
-  capability table remain conservatively `v2.6.6`-only.
-- `M3-01`: recorder evidence gaps (`file.edited` omitted, `session.start`
-  assumed, v2.6.6-only observed capabilities) remain documented.
-- `M1-09`: `partialPaths` membership semantics remain under-specified.
-- E4/E5/E6 applied in Revision 1.5; E1–E3 were already applied in Revision 1.4.
+- E7/E8 remain **Proposed** errata; frozen `PROJECT_SPEC.md` untouched.
+- `M1-09` (`partialPaths` membership) remains open; M1-10/M4-04/M3-01 closed.
+- No new dependencies; all tests isolated to temp HOME/XDG/state/repos.
 
 ## Files Touched / Ownership Notes
 
-- Implementation: `src/modules/guard/**`, `src/modules/doctor-canary.ts`,
-  `src/modules/doctor.ts`, `src/schema/{truth,events,adapters,index}.ts`,
-  `src/pipeline/{pipeline,planner,truth}.ts`, `src/hook/main.ts`,
-  `src/adapters/opencode/{plugin,capabilities}.ts`, `src/cli.ts`,
-  `src/store/git.ts`.
-- Tests: `test/modules/guard/**`, `test/cli/{policy-test,trust-agent-config,
-  doctor-live}.test.ts`, `test/integration/m4-u{4,5,6}.test.ts`, updated
-  adapter/doctor/planner/git/hook tests, shortcut/whole-store assertions.
-- Docs: `docs/adr/0006-m4-guard.md`, `docs/progress/M4*.md`,
-  `docs/M4-manual-acceptance.md`, `docs/M3-manual-acceptance.md`,
-  `docs/SPEC_ERRATA.md`, `docs/UNRESOLVED.md`, `docs/agent/*`, `ARCHITECTURE.md`,
-  `PROJECT_SPEC.md`, `MASTER_IMPLEMENTATION_PROMPT.md` (explicit user-authorized
-  errata application only).
+- Code: `src/adapters/opencode/capabilities.ts`, `src/schema/{adapters,config,snapshots,redact}.ts`,
+  `src/store/{snapshot,log,paths,process,trust}.ts` (trust/store files per T1–T4),
+  `src/modules/{doctor,guard/patterns,verify/report,verify/gate}.ts`,
+  `src/pipeline/{planner,pipeline,report,verify-module}.ts`, `src/cli.ts`.
+- Tests: `test/security/privacy-persistence.test.ts`, `test/schema/{redact,types}.test.ts`,
+  `test/store/{snapshot,liveness}.test.ts`, `test/verify/{trust,runner,report}.test.ts`,
+  `test/modules/guard/{corpus,trust}.test.ts`, `test/config/config.test.ts`,
+  `test/cli/{doctor,verify-cli,trust-agent-config}.test.ts`,
+  `test/integration/pre-commit.test.ts`, `test/adapters/opencode.test.ts`,
+  `test/pipeline/{planner,pipeline}.test.ts`.
+- Docs: `docs/adr/0007-m4-fixes.md`, `docs/progress/{M4-fixes,M4-test-matrix}.md`,
+  `docs/SPEC_ERRATA.md`, `docs/UNRESOLVED.md`, `docs/M3-manual-acceptance.md`,
+  `ARCHITECTURE.md`, `docs/agent/*`.
