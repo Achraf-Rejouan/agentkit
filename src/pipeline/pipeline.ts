@@ -493,7 +493,11 @@ export async function runPipeline(options: PipelineOptions): Promise<PipelineRes
   let storeFailed = false;
   if (options.appendLog !== undefined) {
     try {
-      await options.appendLog({ event, decision, report, plan });
+      // Spec §13.5 / T1 privacy: unknown adapter fields (`ext`) are in-memory
+      // only and never persisted to logs.
+      const loggableEvent: NormalizedEvent = { ...event };
+      delete loggableEvent.ext;
+      await options.appendLog({ event: loggableEvent, decision, report, plan });
       trace('log');
     } catch {
       storeFailed = true;

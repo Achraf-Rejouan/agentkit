@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   buildChildEnv,
+  buildExcerpt,
   claimFileFor,
   OUTPUT_CAP_BYTES,
   runChecks,
@@ -474,6 +475,23 @@ describe('runner output handling (spec §9.2, §9.5, §13.5)', () => {
     const raw = readFileSync(fx.layout.streamPath(fx.repoId, 'session'), 'utf8');
     expect(raw).not.toContain(secret);
     expect(raw.length).toBeLessThan(OUTPUT_CAP_BYTES);
+  });
+
+  it('sanitizes excerpt paths before writing the blob (repo-relative, ~, <abs>)', () => {
+    const repoRoot = '/workspace/app';
+    const homeDir = '/home/alice';
+    const excerpt = buildExcerpt(
+      `cwd=${repoRoot}\nfile=${repoRoot}/src/a.ts\nhome=${homeDir}/z\ntmp=/tmp/x/y\nstack at fn (/opt/tools/x.js:1:2)`,
+      { repoRoot, homeDir },
+    );
+    expect(excerpt).toContain('cwd=.');
+    expect(excerpt).toContain('file=src/a.ts');
+    expect(excerpt).toContain('home=~/z');
+    expect(excerpt).not.toContain(repoRoot);
+    expect(excerpt).not.toContain(homeDir);
+    expect(excerpt).not.toContain('/tmp/x/y');
+    expect(excerpt).not.toContain('/opt/tools/x.js');
+    expect(excerpt).toContain('<abs>');
   });
 
   it('an empty output still records a digest of the empty excerpt', async () => {

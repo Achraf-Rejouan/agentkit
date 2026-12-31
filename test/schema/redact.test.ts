@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { redact } from '../../src/schema/redact.js';
+import { redact, sanitizePrivatePaths } from '../../src/schema/redact.js';
 
 interface CorpusCase {
   name: string;
@@ -110,5 +110,40 @@ describe('pure redactor (spec §13.5, ADR-0004 D2)', () => {
     const started = Date.now();
     redact(adversarial);
     expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('private path sanitizer for stored excerpts (spec §13.5)', () => {
+  it('rewrites repo root to repo-relative, home dir to ~, and any other absolute path to <abs>', () => {
+    const repoRoot = '/workspace/app';
+    const homeDir = '/home/alice';
+    const input = [
+      '/workspace/app/src/a.ts:12:3',
+      'at fn (/workspace/app/lib/x.js:4:5)',
+      `${homeDir}/z`,
+      '/tmp/x/y',
+      'at other (/opt/tools/stack.js:9:1)',
+      '/workspace/application/other',
+      'relative src/a.ts and ./local and https://example.com/path',
+    ].join('\n');
+    const output = sanitizePrivatePaths(input, { repoRoot, homeDir });
+    expect(output).toContain('src/a.ts:12:3');
+    expect(output).toContain('at fn (lib/x.js:4:5)');
+    expect(output).toContain('~/z');
+    expect(output).not.toContain(repoRoot);
+    expect(output).not.toContain(homeDir);
+    expect(output).not.toContain('/tmp/x/y');
+    expect(output).not.toContain('/opt/tools/stack.js');
+    expect(output).not.toContain('/workspace/application');
+    expect(output).toContain('<abs>');
+    expect(output).toContain('relative src/a.ts and ./local and https://example.com/path');
+  });
+
+  it('handles exact repo root and home dir tokens', () => {
+    const output = sanitizePrivatePaths('cwd /repo/home\nhome /repohome\n', {
+      repoRoot: '/repo/home',
+      homeDir: '/repohome',
+    });
+    expect(output).toBe('cwd .\nhome ~\n');
   });
 });

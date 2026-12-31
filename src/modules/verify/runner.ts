@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { randomHex } from '../../schema/hash.js';
-import { redact, stripAnsi } from '../../schema/redact.js';
+import { redact, sanitizePrivatePaths, stripAnsi } from '../../schema/redact.js';
 import type { CheckEvidence, ExecutionContext } from '../../schema/execution.js';
 import { checkEvidenceSchema } from '../../schema/execution.js';
 import type { JsonValue } from '../../schema/primitives.js';
@@ -115,9 +115,18 @@ export function matchesWhenPaths(patterns: readonly string[], paths: readonly st
   return paths.some((changed) => patterns.some((pattern) => globToRegExp(pattern).test(changed)));
 }
 
-/** Redacted, ANSI-stripped, ≤40-line excerpt (spec §9.5, §13.5). */
-export function buildExcerpt(output: string): string {
-  return redact(stripAnsi(output))
+export interface ExcerptOptions {
+  repoRoot?: string;
+  homeDir?: string;
+}
+
+/**
+ * Redacted, ANSI-stripped, path-sanitized, ≤40-line excerpt (spec §9.5,
+ * §13.5): repo root → repo-relative, home → `~`, other absolute → `<abs>`.
+ */
+export function buildExcerpt(output: string, options: ExcerptOptions = {}): string {
+  const stripped = stripAnsi(output);
+  return redact(sanitizePrivatePaths(stripped, options))
     .split(/\r?\n/)
     .slice(0, EXCERPT_MAX_LINES)
     .join('\n');
@@ -349,7 +358,11 @@ async function runOne(
       captured = captured.subarray(0, OUTPUT_CAP_BYTES);
       truncated = true;
     }
-    const excerpt = buildExcerpt(captured.toString('utf8'));
+    const childEnv = shared.env ?? process.env;
+    const excerpt = buildExcerpt(captured.toString('utf8'), {
+      repoRoot: shared.repoRoot,
+      homeDir: childEnv.HOME ?? os.homedir(),
+    });
     const blob = writeBlob(shared.layout, shared.repoId, excerpt);
     output = {
       sha256: blob.$blob,

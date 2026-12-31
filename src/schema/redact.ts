@@ -60,6 +60,61 @@ const RULES: Rule[] = [
   { pattern: /\/(?:home|Users)\/[^/\s"']+/g, replace: '~' },
 ];
 
+
+export interface PrivatePathOptions {
+  repoRoot?: string;
+  homeDir?: string;
+}
+
+function escapeForRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function normalizePrefix(value: string): string {
+  let out = value.replace(/\\/g, '/');
+  while (out.length > 1 && out.endsWith('/')) out = out.slice(0, -1);
+  return out;
+}
+
+/**
+ * Replace filesystem paths before an excerpt is persisted or quoted
+ * (spec §13.5): the repo root becomes repo-relative, the home directory
+ * becomes `~`, and any other absolute path becomes `<abs>`. Pure and
+ * deterministic; no path is ever stored.
+ */
+export function sanitizePrivatePaths(
+  text: string,
+  options: PrivatePathOptions = {},
+): string {
+  let output = text.replace(/\bfile:\/\/\//g, '/');
+
+  const rewritePrefix = (
+    value: string | undefined,
+    replacementSlash: string,
+    replacementExact: string,
+  ): void => {
+    if (value === undefined || value.length === 0) return;
+    const prefix = normalizePrefix(value);
+    if (prefix.length <= 1) return;
+    const escaped = escapeForRegExp(prefix);
+    const before = '(?<![A-Za-z0-9_.\\-/])';
+    const after = '(?=$|[\\s"\'`()\\[\\]{}<>,;:=|])';
+    output = output.replace(new RegExp(`${before}${escaped}/`, 'g'), replacementSlash);
+    output = output.replace(
+      new RegExp(`${before}${escaped}${after}`, 'g'),
+      replacementExact,
+    );
+  };
+
+  rewritePrefix(options.repoRoot, '', '.');
+  rewritePrefix(options.homeDir, '~/', '~');
+
+  // Any remaining absolute POSIX path token (not protocol `//`, not relative).
+  const absolute = /(^|[\s"'`(\[{<>=,;:|])(\/(?!\/)[^\s"'`()\[\]{}<>,;:|\\]+)/g;
+  output = output.replace(absolute, '$1<abs>');
+  return output;
+}
+
 /** Strip ANSI CSI escape sequences (spec §9.5: reports are ANSI-stripped). */
 export function stripAnsi(text: string): string {
   return text.replace(/\u001b\[[0-9;]*[A-Za-z]/g, '');

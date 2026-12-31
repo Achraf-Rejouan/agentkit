@@ -61,7 +61,10 @@ export const normalizedEventSchema = z.strictObject({
   cwd: z.string(),
   repoId: z.string(),
   payload: payloadRefSchema,
-  /** Adapter-specific unknown fields preserved under a namespaced key (spec §11.2). */
+  /**
+   * In-memory adapter extension slot; stripped before persistence (§13.5).
+   * Adapters must not place raw unknown payload fields here.
+   */
   ext: z.record(z.string(), jsonValueSchema).optional(),
 });
 
