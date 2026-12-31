@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { hash, type Hash } from '../../schema/hash.js';
 import type { JsonValue } from '../../schema/primitives.js';
 import { trustRecordSchema, type TrustDecision, type TrustRecord } from '../../schema/trust.js';
-import { appendRecord, TRUST_STREAM } from '../../store/log.js';
+import { appendUserTrustRecord } from '../../store/log.js';
 import { parseLogLine } from '../../store/record.js';
-import { verifyStreamDetailed } from '../../store/verify.js';
+import { verifyTrustStream } from '../../store/verify.js';
 import type { StoreLayout } from '../../store/paths.js';
 import type { LockContext } from '../../store/lock.js';
 import type { ResolvedCheck } from './config.js';
@@ -39,12 +39,13 @@ export interface TrustRecordEntry {
  * A tampered/forked/corrupt trust stream throws `TrustError` (§10.2: the
  * chain detects tampering); a missing stream is simply empty (first-seen).
  */
-export function readTrustRecords(layout: StoreLayout, repoId: string): TrustRecordEntry[] {
-  const file = layout.streamPath(repoId, TRUST_STREAM);
+export function readTrustRecords(layout: StoreLayout, _repoId: string): TrustRecordEntry[] {
+  void _repoId;
+  const file = layout.trustStreamPath;
   if (!existsSync(file)) {
     return [];
   }
-  const { verification } = verifyStreamDetailed(layout, repoId, TRUST_STREAM);
+  const { verification } = verifyTrustStream(layout);
   if (
     verification.anomaly !== undefined ||
     verification.state === 'corrupt' ||
@@ -74,12 +75,12 @@ export function readTrustRecords(layout: StoreLayout, repoId: string): TrustReco
 /** Append a schema-validated trust record to the user-level `_trust` stream. */
 export async function appendTrustRecord(
   layout: StoreLayout,
-  repoId: string,
+  _repoId: string,
   lockCtx: LockContext,
   record: TrustRecord,
 ): Promise<number> {
   const stored = JSON.parse(JSON.stringify(trustRecordSchema.parse(record))) as TrustRecord;
-  const result = await appendRecord(layout, repoId, TRUST_STREAM, lockCtx, {
+  const result = await appendUserTrustRecord(layout, lockCtx, {
     type: 'trust.record',
     data: stored as unknown as JsonValue,
   });

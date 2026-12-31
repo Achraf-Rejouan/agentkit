@@ -12,8 +12,8 @@ import {
   TrustError,
 } from '../../src/modules/verify/trust.js';
 import { hash, type Hash } from '../../src/schema/hash.js';
-import { TRUST_STREAM } from '../../src/store/log.js';
-import { verifyStream } from '../../src/store/verify.js';
+import { appendRecord, TRUST_STREAM } from '../../src/store/log.js';
+import { verifyTrustStream } from '../../src/store/verify.js';
 
 function checksFor(config: Record<string, unknown>): ResolvedCheck[] {
   return resolveConfig({ version: 1, ...config }, { repoDir: '/tmp/unused' }).checks;
@@ -160,13 +160,13 @@ describe('decideTrust (spec §10.2, §15.2 trust rows)', () => {
     expect(decideTrust(fx.layout, fx.repoId, digest).state).toBe('trusted');
 
     // Flip a byte inside the approved record's payload.
-    const file = fx.layout.streamPath(fx.repoId, TRUST_STREAM);
+    const file = fx.layout.trustStreamPath;
     const text = readFileSync(file, 'utf8');
     const tampered = text.replace('"approved"', '"revoked"');
     expect(tampered).not.toBe(text);
     writeFileSync(file, tampered);
 
-    const verification = verifyStream(fx.layout, fx.repoId, TRUST_STREAM);
+    const verification = verifyTrustStream(fx.layout).verification;
     expect(verification.anomaly).toBeDefined();
 
     expect(() => decideTrust(fx.layout, fx.repoId, digest)).toThrow(TrustError);
@@ -188,6 +188,47 @@ describe('decideTrust (spec §10.2, §15.2 trust rows)', () => {
     const records = readTrustRecords(fx.layout, fx.repoId);
     expect(records).toHaveLength(1);
     expect(records[0]!.record.subject.kind).toBe('check-set');
+    expect(existsSync(fx.layout.trustStreamPath)).toBe(true);
+    expect(existsSync(fx.layout.streamPath(fx.repoId, TRUST_STREAM))).toBe(false);
+  });
+});
+
+describe('user-level trust stream location (audit T2, spec §6.1/§10.2)', () => {
+  it('repo A approval does not trust repo B sharing the same user store', async () => {
+    const fx = makeLogFixture('trust-isolation-');
+    const digest = checkSetDigest(baseChecks());
+    await approve(fx, digest);
+    expect(decideTrust(fx.layout, fx.repoId, digest).state).toBe('trusted');
+    // Same user-level store, different repoId subject.
+    expect(decideTrust(fx.layout, 'fedcba9876543210', digest)).toEqual({
+      state: 'untrusted',
+      reason: 'first-seen',
+    });
+    // Approval is in the user-level file, never a per-repo stream.
+    expect(existsSync(fx.layout.trustStreamPath)).toBe(true);
+    expect(existsSync(fx.layout.streamPath(fx.repoId, TRUST_STREAM))).toBe(false);
+  });
+
+  it('ignores a valid legacy per-repo trust stream (no migration; re-approval required)', async () => {
+    const fx = makeLogFixture('trust-legacy-');
+    const digest = checkSetDigest(baseChecks());
+    const record = {
+      v: 1,
+      subject: { kind: 'check-set', repoId: fx.repoId, digest },
+      decision: 'approved',
+      at: '2026-12-24T10:00:00.000Z',
+      via: 'tty-prompt',
+    } as const;
+    await appendRecord(fx.layout, fx.repoId, TRUST_STREAM, fx.ctx, {
+      type: 'trust.record',
+      data: JSON.parse(JSON.stringify(record)),
+    });
     expect(existsSync(fx.layout.streamPath(fx.repoId, TRUST_STREAM))).toBe(true);
+    expect(existsSync(fx.layout.trustStreamPath)).toBe(false);
+    expect(readTrustRecords(fx.layout, fx.repoId)).toEqual([]);
+    expect(decideTrust(fx.layout, fx.repoId, digest)).toEqual({
+      state: 'untrusted',
+      reason: 'first-seen',
+    });
   });
 });

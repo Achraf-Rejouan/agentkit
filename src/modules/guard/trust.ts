@@ -2,9 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { sha256Hex } from '../../schema/hash.js';
 import type { Hash } from '../../schema/hash.js';
 import { trustRecordSchema, type TrustDecision, type TrustRecord, type TrustSubject } from '../../schema/trust.js';
-import { TRUST_STREAM } from '../../store/log.js';
 import { parseLogLine } from '../../store/record.js';
-import { verifyStreamDetailed } from '../../store/verify.js';
+import { verifyTrustStream } from '../../store/verify.js';
 import type { StoreLayout } from '../../store/paths.js';
 
 /**
@@ -30,10 +29,11 @@ export function sha256Digest(data: string | Buffer): Hash {
   return `sha256:${sha256Hex(buffer)}`;
 }
 
-export function readGuardTrustEntries(layout: StoreLayout, repoId: string): GuardTrustEntry[] {
-  const file = layout.streamPath(repoId, TRUST_STREAM);
+export function readGuardTrustEntries(layout: StoreLayout, _repoId: string): GuardTrustEntry[] {
+  void _repoId;
+  const file = layout.trustStreamPath;
   if (!existsSync(file)) return [];
-  const { verification } = verifyStreamDetailed(layout, repoId, TRUST_STREAM);
+  const { verification } = verifyTrustStream(layout);
   if (
     verification.anomaly !== undefined ||
     verification.state === 'corrupt' ||

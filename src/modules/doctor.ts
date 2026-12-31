@@ -402,14 +402,14 @@ export async function collectDoctorLines(options: DoctorOptions): Promise<string
     config = undefined;
   }
   if (config === undefined) {
-    lines.push('trust: config=missing state=unknown');
+    lines.push(`trust: config=missing state=unknown location=${options.layout.trustStreamPath}`);
   } else {
     const digest = checkSetDigest(config.checks);
     try {
       const decision = decideTrust(options.layout, options.repoId, digest);
       const records = readTrustRecords(options.layout, options.repoId);
       lines.push(
-        `trust: check-set digest=${digest} state=${decision.state}${decision.state === 'untrusted' ? ` reason=${decision.reason}` : ` recordSeq=${decision.recordSeq}`} records=${records.length}`,
+        `trust: check-set digest=${digest} state=${decision.state}${decision.state === 'untrusted' ? ` reason=${decision.reason}` : ` recordSeq=${decision.recordSeq}`} records=${records.length} location=${options.layout.trustStreamPath}`,
       );
       if (decision.state === 'untrusted' && decision.reason !== 'first-seen') {
         flags.push(`trust-${decision.reason}`);
@@ -453,6 +453,7 @@ export async function collectDoctorLines(options: DoctorOptions): Promise<string
   const readers = createRealReaders();
   const lockBases: Array<{ name: string; base: string }> = [
     { name: '_ledger', base: options.layout.ledgerBase(options.repoId) },
+    { name: '_trust', base: options.layout.trustBase },
     ...streamNames
       .filter((stream) => streamStates.get(stream) === 'present')
       .map((stream) => ({
@@ -479,6 +480,7 @@ export async function collectDoctorLines(options: DoctorOptions): Promise<string
   const leftovers = leftoverLockDirs([
     options.layout.streamsDir(options.repoId),
     options.layout.ledgerDir(options.repoId),
+    options.layout.trustDir,
   ]);
   if (leftovers.length > 0) {
     flags.push('leftover-lock-temp-dirs');

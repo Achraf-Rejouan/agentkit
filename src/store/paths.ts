@@ -77,6 +77,7 @@ export interface StoreLayout {
   stateRoot: string;
   degradedLog: string;
   trustDir: string;
+  trustBase: string;
   trustStreamPath: string;
   reposDir: string;
   fsProbeCachePath: string;
@@ -109,11 +110,14 @@ export function createLayout(stateRoot: string): StoreLayout {
   };
   const streamsDir = (repoId: string): string => path.join(repoDir(repoId), 'streams');
   const ledgerDir = (repoId: string): string => path.join(repoDir(repoId), 'ledger');
+  const trustDir = path.join(stateRoot, 'trust');
+  const trustBase = path.join(trustDir, '_trust');
   return {
     stateRoot,
     degradedLog: path.join(stateRoot, 'degraded.log'),
-    trustDir: path.join(stateRoot, 'trust'),
-    trustStreamPath: path.join(stateRoot, 'trust', '_trust.jsonl'),
+    trustDir,
+    trustBase,
+    trustStreamPath: `${trustBase}.jsonl`,
     reposDir: path.join(stateRoot, 'repos'),
     fsProbeCachePath: path.join(stateRoot, 'fs-probe.json'),
     repoDir,

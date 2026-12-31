@@ -23,6 +23,16 @@ unverified. The frozen specification is [`PROJECT_SPEC.md`](PROJECT_SPEC.md).
 - **M0 (foundation)** and **M1 (store)** are complete; M1 is tagged `m1`.
 - **M2 (standalone verification engine)** is complete on `m2-verify` (six commands green, all §15.2 M2 test rows automated; pending user acceptance — see `docs/progress/M2.md`).
 
+## Trust storage
+
+Trust approvals live in the user-level `_trust` stream at
+`$XDG_STATE_HOME/agentkit/trust/_trust.jsonl` (or the platform equivalent
+under `Library/Application Support/agentkit` on macOS), with its own lock.
+There is no migration from earlier per-repo `_trust` locations: existing
+approvals are ignored and must be re-approved with `agentkit trust approve`
+(check-sets, TTY required) or `agentkit trust agent-config approve`
+(agent/hook config, TTY required).
+
 ## Development
 
 ```sh

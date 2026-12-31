@@ -2,7 +2,7 @@ import { canonicalize } from '../schema/canonicalize.js';
 import { createSha256Hasher, randomHex, type Hash } from '../schema/hash.js';
 import type { LogRecord } from '../schema/records.js';
 import { realFsOps, type FsOps } from './fsops.js';
-import { LEDGER_STREAM, resolveActiveStream } from './log.js';
+import { LEDGER_STREAM, TRUST_STREAM, resolveActiveStream } from './log.js';
 import type { StoreLayout } from './paths.js';
 import { parseLogLine } from './record.js';
 
@@ -781,4 +781,34 @@ export function verifyStream(
     missingAsEmpty: false,
   });
   return result.verification;
+}
+
+/**
+ * Verify the user-level `_trust` stream (spec §6.1, §10.2): chain-only (no
+ * per-repo ledger checkpoints), no cache, missing file is an empty verified
+ * stream. Tampering is reported as an anomaly/corrupt state by the caller.
+ */
+export function verifyTrustStream(
+  layout: StoreLayout,
+  options: VerifyOptions = {},
+): DetailedStreamVerification {
+  const result = coreVerify({
+    layout,
+    repoId: '',
+    stream: TRUST_STREAM,
+    file: layout.trustStreamPath,
+    cps: new Map(),
+    anchor: 'chain-only',
+    options: { ...options, skipCache: true },
+    useCache: false,
+    writeCache: false,
+    collectRecords: false,
+    collectHeads: true,
+    missingAsEmpty: true,
+  });
+  return {
+    verification: result.verification,
+    trustedHead: result.trustedHead,
+    file: layout.trustStreamPath,
+  };
 }

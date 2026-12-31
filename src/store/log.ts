@@ -16,7 +16,7 @@ import {
   type LockHandle,
 } from './lock.js';
 import { recordStoreFailure } from './flags.js';
-import { ensureRepoDirs, type StoreLayout } from './paths.js';
+import { ensureRepoDirs, ensureStateDirs, type StoreLayout } from './paths.js';
 import {
   buildLogRecord,
   parseLogLine,
@@ -540,6 +540,50 @@ async function appendRecordAt(
       recordStoreFailure(layout.stateRoot, release.violation, stream, ctx.readers.now().toISOString());
     }
     const result: AppendResult = { record: appended.result.record, file };
+    if (appended.result.recovered !== undefined) {
+      result.recovered = appended.result.recovered;
+    }
+    if (stolenRecord !== undefined) {
+      result.stolenRecord = stolenRecord;
+    }
+    if (appended.result.violation !== undefined) {
+      result.violation = appended.result.violation;
+    }
+    return result;
+  } catch (error) {
+    await releaseLock(handle, ctx);
+    throw error;
+  }
+}
+
+
+/**
+ * Append a record to the user-level `_trust` stream (spec §6.1): its own
+ * lock base `trust/_trust`, chain-only verification, shared across repos.
+ */
+export async function appendUserTrustRecord(
+  layout: StoreLayout,
+  ctx: LockContext,
+  input: AppendInput,
+): Promise<AppendResult> {
+  ensureStateDirs(layout);
+  const handle = await acquireLock(layout.trustBase, ctx);
+  try {
+    const target: AppendTarget = { file: layout.trustStreamPath, stream: TRUST_STREAM };
+    let stolenRecord: LogRecord | undefined;
+    if (handle.takeover !== undefined) {
+      const stolen = await appendRecordUnderLock(handle, ctx, target, {
+        type: 'lock.stolen',
+        data: buildLockStolenData(handle.takeover),
+      });
+      stolenRecord = stolen.result.record;
+    }
+    const appended = await appendRecordUnderLock(handle, ctx, target, input);
+    const release = await releaseLock(handle, ctx);
+    if (!release.released && release.violation !== undefined) {
+      recordStoreFailure(layout.stateRoot, release.violation, TRUST_STREAM, ctx.readers.now().toISOString());
+    }
+    const result: AppendResult = { record: appended.result.record, file: layout.trustStreamPath };
     if (appended.result.recovered !== undefined) {
       result.recovered = appended.result.recovered;
     }

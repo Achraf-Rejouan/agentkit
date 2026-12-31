@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { TRUST_STREAM } from '../../src/store/log.js';
 import {
   makeCliFixture,
   runCli,
@@ -35,7 +34,7 @@ describe('agentkit trust agent-config (M4-TG-9)', () => {
     const notty = runCli(fx, ['trust', 'agent-config', 'approve', 'plugin:project']);
     expect(notty.status).toBe(10);
     expect(notty.stderr).toContain('requires a TTY');
-    expect(existsSync(fx.layout.streamPath(fx.repoId, TRUST_STREAM))).toBe(false);
+    expect(existsSync(fx.layout.trustStreamPath)).toBe(false);
 
     // TTY approval succeeds.
     const approved = runCliTty(
@@ -62,7 +61,7 @@ describe('agentkit trust agent-config (M4-TG-9)', () => {
     expect(afterRevoke.stdout).toContain('state=untrusted reason=revoked');
 
     // Tampering with the trust stream is detected, not silently trusted.
-    const trustFile = fx.layout.streamPath(fx.repoId, TRUST_STREAM);
+    const trustFile = fx.layout.trustStreamPath;
     const lines = readFileSync(trustFile, 'utf8').split('\n').filter((line) => line.length > 0);
     const first = JSON.parse(lines[0]!) as {
       data?: { subject?: { digest?: string } };

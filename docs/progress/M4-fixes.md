@@ -6,7 +6,7 @@ test-first from spec text, mutations, six Linux gates, docs; no merge/tag.
 ## Tasks
 
 - [x] T1 Privacy: adapter unknown fields/ext never persisted; excerpt path sanitization
-- [ ] T2 Trust location: user-level `layout.trustStreamPath`, no migration
+- [x] T2 Trust location: user-level `layout.trustStreamPath`, no migration
 - [ ] T3 Bounded glob matching + config caps
 - [ ] T4 Staged vs worktree path-list carrier (`true | { differs: string[] }`)
 - [ ] T5 Capabilities on OpenCode 2.7.0 (observed only where observed)
@@ -30,3 +30,20 @@ test-first from spec text, mutations, six Linux gates, docs; no merge/tag.
 - Mutations (isolated, restored): T1-M1 persist ext (remove log strip) —
   caught by 2 tests; T1-M2 skip `<abs>` rewrite — caught by 2 tests; T1-M3
   skip repo-relative rewrite — caught by 3 tests.
+
+## T2 — Trust location (§6.1, §10.2)
+
+- Trust read/write/verification moved from per-repo `streamPath(repoId,
+  '_trust')` to user-level `layout.trustStreamPath` with lock base
+  `layout.trustBase` (`trust/_trust`) and chain-only `verifyTrustStream`.
+  `appendUserTrustRecord` in `src/store/log.ts`; `subject.repoId` remains
+  the isolation key for check-sets.
+- No migration: legacy per-repo `_trust` is ignored and must be re-approved
+  (ADR-0007 T2, README "Trust storage").
+- `doctor` reports `trust: ... location=<path>` and inspects the `_trust`
+  lock/leftovers.
+- Tests: `test/verify/trust.test.ts` (isolation, legacy ignored, tamper,
+  repo-subject), `test/modules/guard/trust.test.ts`,
+  `test/cli/doctor.test.ts`, `test/cli/trust-agent-config.test.ts`.
+- Mutation (isolated, restored): T2-M1 read legacy per-repo trust location —
+  caught by 7 tests in `test/verify/trust.test.ts`.

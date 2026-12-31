@@ -28,6 +28,23 @@ remains frozen; spec errata are recorded only in `docs/SPEC_ERRATA.md`.
   `test/security/privacy-persistence.test.ts` and unit tests in
   `test/schema/redact.test.ts` / `test/verify/runner.test.ts`.
 
+### T2 — User-level trust stream location (§6.1, §10.2)
+
+- The `_trust` stream lives at `layout.trustStreamPath`
+  (`<state>/trust/_trust.jsonl`) with its own lock base `trust/_trust` and
+  chain-only verification (`verifyTrustStream`, no per-repo ledger
+  checkpoints, no cache). Appends use `appendUserTrustRecord` under that
+  lock. `check-set` subjects keep `repoId`, so one user store serves all
+  repos while repo A's approval never trusts repo B.
+- No migration: a legacy per-repo `_trust` stream is ignored. Existing
+  approvals become untrusted and must be re-approved (`agentkit trust
+  approve` for check-sets, `agentkit trust agent-config approve` for agent
+  config).
+- `doctor` reports `location=<trustStreamPath>` and inspects the `_trust`
+  lock.
+- Pinned by `test/verify/trust.test.ts`, `test/modules/guard/trust.test.ts`,
+  `test/cli/doctor.test.ts`, `test/cli/trust-agent-config.test.ts`.
+
 ## Open sections
 
-T2–T7 decisions are appended below as those tasks land.
+T3–T7 decisions are appended below as those tasks land.

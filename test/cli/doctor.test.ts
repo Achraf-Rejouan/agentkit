@@ -367,6 +367,7 @@ describe('agentkit doctor (M3-AD-9/16, M3-FFP-6, M3-R-1)', () => {
     expect(lineWith(healthyLines, 'log verify:')).toContain('state=verified');
     expect(lineWith(healthyLines, 'trust:')).toContain('state=trusted');
     expect(lineWith(healthyLines, 'trust:')).toContain('records=1');
+    expect(lineWith(healthyLines, 'trust:')).toContain(`location=${fx.layout.trustStreamPath}`);
     expect(lineWith(healthyLines, 'flags:')).toBe(
       'flags: plugin-not-installed,launch-failure-fail-open',
     );
@@ -380,7 +381,7 @@ describe('agentkit doctor (M3-AD-9/16, M3-FFP-6, M3-R-1)', () => {
     expect(lineWith(changedLines, 'flags:')).toContain('trust-changed');
 
     // Tampered trust stream → tampered-or-unreadable + trust-integrity.
-    const trustPath = fx.layout.streamPath(fx.repoId, '_trust');
+    const trustPath = fx.layout.trustStreamPath;
     const trustText = readFileSync(trustPath, 'utf8');
     writeFileSync(trustPath, trustText.replace('"approved"', '"revoked"'));
     const tampered = runCli(fx, ['doctor'], { pathPrepend: shim });

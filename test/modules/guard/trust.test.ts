@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { appendTrustRecord } from '../../../src/modules/verify/trust.js';
-import { TRUST_STREAM } from '../../../src/store/log.js';
 import { decideTrustSubject, readGuardTrustEntries, type GuardTrustEntry } from '../../../src/modules/guard/trust.js';
 import { makeCliFixture, makeCtx } from '../../helpers/cli-helpers.js';
 
@@ -66,7 +65,7 @@ describe('agent-config trust decisions (M4-TG-1/2/9)', () => {
   it('detects a tampered trust stream instead of trusting forged records', async () => {
     const fx = makeCliFixture('guard-trust-tamper-');
     await append(fx, OLD_DIGEST, 'approved');
-    const file = fx.layout.streamPath(fx.repoId, TRUST_STREAM);
+    const file = fx.layout.trustStreamPath;
     const original = await import('node:fs').then((fs) => fs.readFileSync(file, 'utf8'));
     const lines = original.split('\n').filter((line) => line.length > 0);
     const forged = lines.map((line) => {
