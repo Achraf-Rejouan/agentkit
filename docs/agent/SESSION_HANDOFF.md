@@ -3,14 +3,14 @@
 - **Date / agent:** 2026-12-30/31 / OpenCode (M4 Guard v1, M3 manual acceptance, spec errata rev 1.5)
 - **Branch / HEAD:** `m4-guard`; M4 implementation `504fc21`, tests `a1ea238`,
   docs `45d5342`/`4ea56ef`, hardening code/tests `1afe425`, errata consolidation
-  `1da1d8a`, plus the M3 manual acceptance docs commit on top. Run
-  `git log --oneline -8` for exact HEAD. Branch pushed to `origin/m4-guard`.
+  `1da1d8a`, M3 manual acceptance docs `7c81982`, plus spec errata commit
+  `docs: spec errata rev 1.5` on top. Run `git log --oneline -8` for exact HEAD.
+  Branch pushed to `origin/m4-guard`.
 - **Worktree:** repo root `/home/achraf_rejouan/Downloads/Projects/agentkit`
-- **Working tree state:** M3 manual acceptance docs committed; spec errata
-  application prepared for commit `docs: spec errata rev 1.5`; no merge/tag/push
-  to `main` until the instructed follow-up.
-- **Assigned task ID / status:** `M3-MANUAL` done; `M4-ERRATUM` and `M4-MERGE`
-  explicitly authorized by the user for this follow-up.
+- **Working tree state:** clean after committing spec errata Revision 1.5
+  (E4–E6 applied); no merge/tag/push to `main` yet.
+- **Assigned task ID / status:** `M3-MANUAL` and `M4-ERRATUM` done; `M4-MERGE`
+  explicitly authorized by the user for the next steps.
 
 ## Completed This Session
 
@@ -67,12 +67,11 @@ acceptance on real OpenCode 2.7.0 recorded. No real agent configs/repos touched.
 
 ## Next Action
 
-Execute the user-authorized follow-up in order:
-1. Commit spec errata with message `docs: spec errata rev 1.5`.
-2. Run `gh run list --branch m4-guard --limit 3` once to check Ubuntu CI.
-3. `git switch main && git merge --ff-only m4-guard && git tag m4 && git push origin main --tags`
+Continue the user-authorized follow-up in order:
+1. Run `gh run list --branch m4-guard --limit 3` once to check Ubuntu CI.
+2. `git switch main && git merge --ff-only m4-guard && git tag m4 && git push origin main --tags`
    (use `--no-ff` only if `main` moved).
-4. Report results; keep post-merge SSOT state accurate.
+3. Update final post-merge branch/tag state and report results.
 
 ## Blockers / Open Questions / Risks
 

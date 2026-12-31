@@ -3,7 +3,7 @@
 **Working title:** `agentkit` (placeholder; availability of the name is unverified)
 **Spec version:** 1.0 — V1 architecture frozen
 **Audience:** the maintainer and any AI coding agent implementing the project.
-**Revision 1.5 (amendment):** (1) §2, §11.6, §17 — the first adapter is **OpenCode**, using the V2 plugin API observed on v2.6.6 (v2.7.0 only if confirmed by M3 acceptance), not Claude Code; Claude Code moves to a later adapter. The M3 install scope subscribes to post-tool, idle and session-start only; pre-tool enforcement arrives in M4. (2) §17.1 U2 — for OpenCode, "blocked" at completion means a bounded re-prompt (completion-strength feedback); the Git pre-commit gate is the hard backstop. (3) §18.2 E2 — resolved by the recorder results: the OpenCode plugin cannot enforce a hard block at completion, so completions use bounded feedback-retry. Carried over from Revision 1.4:
+**Revision 1.5 (amendment + errata):** (1) §2, §11.6, §17 — the first adapter is **OpenCode**, using the V2 plugin API observed on v2.6.6 and v2.7.0, not Claude Code; Claude Code moves to a later adapter. The M3 install scope subscribes to post-tool, idle and session-start only; pre-tool enforcement arrives in M4. (2) §17.1 U2 — for OpenCode, "blocked" at completion means a bounded re-prompt (completion-strength feedback); the Git pre-commit gate is the hard backstop. (3) §18.2 E2 — resolved by the recorder results: the OpenCode plugin cannot enforce a hard block at completion, so completions use bounded feedback-retry. (4) §7.4 — `SnapshotMeta.stagedMatchesWorktree` carries the differing path list as `true | { differs: string[] /* ≤ 20 */ }` (M1-10 erratum). (5) §7.2 — the hardened Git helper whitelist adds `cat-file blob <oid>` with strict 40/64 lowercase hex oid validation before spawning (M4-01 erratum). (6) §2, §11.6, §17 — the OpenCode-first amendment is clarified after M4's live canary: v2.7.0 is confirmed for the M4 pre-tool block signal, M3 edit/completion observations remain v2.6.6-only, the M4 install scope adds pre-tool enforcement, and completion strength is `feedback` (M4-04/M3-01 erratum). Carried over from Revision 1.4:
 
 **Revision 1.4 (errata):** (1) §7.2 — the hardened Git helper always passes `-c core.hooksPath=/dev/null` as well as `-c core.fsmonitor=false`, because `git update-index` runs `post-index-change` hooks (which the sentinel test proved can fire) unless `core.hooksPath` is redirected; (2) §6.1 — the state layout gains `store-failures.jsonl` at `<stateRoot>`, written 0600 best-effort, with the privacy invariant that entries never contain hostnames, PIDs or filesystem paths and `name` is a bare stream basename (mirroring §6.4.3 step 8 for `lock.stolen`); (3) §7.4 — `SnapshotMeta.coverage` gains the optional field `moved?: string[]` (omitted when empty), the home for the `moved` marker the §7.4 prose already required. M1-09 (`partialPaths` membership) and M1-10 (`'differs'` path list) remain documented under-specifications with no spec edit. Carried over from Revision 1.3:
 
@@ -39,7 +39,7 @@ Not a coding agent. No skills marketplace or skill management, no configuration 
 |---|---|
 | Platforms | Linux and macOS. Windows is unsupported (not promised). |
 | Repositories | Git repositories only. |
-| Agents | OpenCode (Milestone 3, V2 plugin API observed on v2.6.6; v2.7.0 only if confirmed); Claude Code moved to a later adapter; one second agent chosen by experiment (Milestone 5); Git `pre-commit` hook. |
+| Agents | OpenCode (Milestone 3; V2 plugin API observed on v2.6.6/v2.7.0, M4 pre-tool canary verified on v2.7.0); Claude Code moved to a later adapter; one second agent chosen by experiment (Milestone 5); Git `pre-commit` hook. |
 | Check runners | Explicitly configured commands. `init` suggests Node and JVM (Maven/Gradle) checks. |
 | Interfaces | CLI plus library. Interactive prompts only (no TUI). |
 | Storage | Files only: JSONL streams, content-addressed blobs, small JSON caches. |
@@ -444,7 +444,7 @@ The identity has **no tool-specific exclusions**. Selected set = index paths (al
 ### 7.2 Hardened Git helper (single entry point)
 
 All Git invocations go through one helper in `store`:
-- Allowed subcommands (whitelist enforced in code): `rev-parse`, `ls-files`, `update-index --index-info`, `write-tree --missing-ok`, `diff-tree --name-only`, `config --get`.
+- Allowed subcommands (whitelist enforced in code): `rev-parse`, `ls-files`, `update-index --index-info`, `write-tree --missing-ok`, `diff-tree --name-only`, `config --get`, `cat-file blob <oid>` (only the `blob` object type with a single object id: exactly 40 or 64 lowercase hex characters, validated before spawning; `--batch`, `--batch-check`, `--filters`, `--textconv`, `-p`, `-t` and non-blob/tree/commit/tag objects are refused; all other §7.2 hardening applies).
 - Always `-c core.fsmonitor=false -c core.hooksPath=/dev/null`; env `GIT_OPTIONAL_LOCKS=0`, `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`, `GIT_CONFIG_NOSYSTEM=1`. (`core.hooksPath=/dev/null` is required because `git update-index` runs `post-index-change` hooks unless `core.hooksPath` is redirected; the sentinel script proved those hooks can fire.)
 - Strip all inherited `GIT_*` variables except an explicit allowlist: `GIT_INDEX_FILE`, only in Git-hook context.
 - **Never** run `git add`, `git status`, `git diff`, `git diff-files`, `ls-files -m`, `checkout-index` or anything that can invoke clean filters or an fsmonitor hook. (A repository's `.git/config` and `.gitattributes` are writable by the agent; both can execute programs.)
@@ -473,7 +473,7 @@ interface SnapshotMeta {
               moved?: string[] /* omitted when empty */ };
   flags: { conflicted: boolean; operation?: 'merge'|'rebase'|'cherry-pick'|'bisect' };
   consistency: Consistency;
-  stagedMatchesWorktree?: true | 'differs';
+  stagedMatchesWorktree?: true | { differs: string[] /* ≤ 20 */ };
 }
 interface TreeSnapshot { identity: TreeIdentity; meta: SnapshotMeta }
 ```
@@ -810,7 +810,7 @@ The classification confidence is carried in `FallbackDecision` and written, with
 
 ### 11.6 V1 agent notes
 
-- **OpenCode (first adapter, Milestone 3):** uses the V2 plugin API observed on v2.6.6 (v2.7.0 only if confirmed by M3 acceptance). The M3 install scope subscribes to post-tool edit feedback, idle completion and session-start observe only; pre-tool enforcement arrives in M4. Completion "blocking" is a bounded re-prompt (completion-strength feedback); the Git pre-commit gate is the hard backstop. Capabilities must carry `confidence` honestly.
+- **OpenCode (first adapter, Milestone 3; full hook path in M4):** uses the V2 plugin API observed on v2.6.6 and v2.7.0 (M3 edit/completion observations are v2.6.6-only; the M4 live canary verified pre-tool blocking on v2.7.0). The M3 install scope subscribes to post-tool edit feedback, idle completion and session-start observe; the M4 install scope adds pre-tool enforcement (`tool.execute.before`, deny throws a short `Error`, launch failure fails closed for the gate class). Completion strength is `feedback` (bounded re-prompt, not a hard block); the Git pre-commit gate is the hard backstop. Capabilities must carry `confidence` honestly.
 - **Claude Code (later adapter):** gate (pre-tool), edit feedback (post-tool), completion (stop), session start. Blocking signal is configured as exit code 2 and stays `configured-only` until the live canary verifies it on the installed version. Not the M3 adapter.
 - **Second agent:** chosen at Milestone 5 by experiment among the remaining candidates (for example Cursor), using recorded fixtures; capabilities must carry `confidence` honestly. Experiment E2 is resolved by the recorder results (see §18.2).
 
@@ -1079,11 +1079,11 @@ Each milestone is complete only when its tests pass in CI, the dependency rules 
 **M2 Verification engine (standalone).** Config loading, runner, statuses, `ExecParts`/`execKey`, evidence, reuse and gate evaluation, loop-control derivation, trust types and storage, `init` (check suggestion + diff preview), `verify`, `evidence show`, Git pre-commit integration.
 *Accept:* use case **U7** (§17.1) passes on two real sample repositories (one Node/TS, one JVM or another stack); `verify` and `evidence show` demonstrate which checks ran, were skipped, errored or are stale, and why a result is or is not reusable (the report content of U3, without agent hooks); all evidence, reuse, snapshot, gate, context/privacy and pre-commit tests in §15.2 pass; a config-edit invalidation test passes (editing committed config changes tree identity and invalidates evidence). **Guard behavior (U4, U5, U6) is not required in M2**; only trust decisions for the resolved check set are implemented there.
 
-**M3 Hook path and first adapter (OpenCode).** Recorded fixtures (V2 plugin API observed on v2.6.6; v2.7.0 only if confirmed by acceptance), adapter, bootstrap and static fallback, pipeline, planner, `riskHint`, failure policy, report, `init`/`doctor` for the adapter, post-tool edit feedback, idle completion feedback-retry with loop control and session-start observe. M3 install scope is post-tool, idle and session-start only; pre-tool enforcement arrives in M4.
+**M3 Hook path and first adapter (OpenCode).** Recorded fixtures (V2 plugin API observed on v2.6.6/v2.7.0; M3 edit/completion fixtures observed on v2.6.6), adapter, bootstrap and static fallback, pipeline, planner, `riskHint`, failure policy, report, `init`/`doctor` for the adapter, post-tool edit feedback, idle completion feedback-retry with loop control (`completion` strength `feedback`) and session-start observe. M3 install scope is post-tool, idle and session-start only; M4 install scope adds pre-tool enforcement. The Git pre-commit gate is the hard backstop.
 *Accept:* U1, U2 and U3 pass via the fake hook harness; bootstrap tests pass; a manual run with the real OpenCode agent demonstrates edit feedback and a bounded completion re-prompt (the Git pre-commit gate remains the hard backstop).
 
-**M4 Guard v1.** Rules, protected paths, dangerous commands, tamper detection, shortcut detection, trust-on-first-use with TTY approval, degraded provenance labels, `doctor` truth states.
-*Accept:* **U4, U5 and U6** pass. Tests cover protected paths, dangerous commands, sensitive reads, trust approval (TTY-only; a changed digest becomes `untrusted`; a tampered trust store is detected), tamper detection of agent and hook configuration, shortcut detection, and degraded provenance labels and `doctor` truth states; rule corpora and the failure-table tests pass; the live canary verifies at least the configured block signal for the first agent.
+**M4 Guard v1.** Rules, protected paths, dangerous commands, tamper detection, shortcut detection, trust-on-first-use with TTY approval, pre-tool enforcement installed in the OpenCode plugin (`tool.execute.before`), degraded provenance labels, `doctor` truth states.
+*Accept:* **U4, U5 and U6** pass. Tests cover protected paths, dangerous commands, sensitive reads, trust approval (TTY-only; a changed digest becomes `untrusted`; a tampered trust store is detected), tamper detection of agent and hook configuration, shortcut detection, and degraded provenance labels and `doctor` truth states; rule corpora and the failure-table tests pass; the live canary verifies at least the configured block signal for the first agent (observed on OpenCode v2.7.0; pre-tool strength is `configured` until verified, then `blocking`, and becomes `stale` on agent version change).
 
 **M5 Second agent and compatibility matrix.** Choose by experiment (§18); adapter, fixtures, contract suite; generated matrix; live canary harness.
 *Accept:* contract suite passes for both adapters; matrix generated from test output.

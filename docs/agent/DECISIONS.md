@@ -45,10 +45,11 @@ BlockStatus and version staleness; isolated consented live canary;
   same read/claim/work/handoff workflow and use separate Git worktrees for
   parallel coding.
 - **SSOT-02 — Authority split.** `PROJECT_SPEC.md` (requirements) and
-  `MASTER_IMPLEMENTATION_PROMPT.md` (process) are frozen and read-only.
-  ADRs hold decisions; `src/`/`test/` hold implementation truth; `docs/agent/`
-  holds current state, tasks, handoff, validation and changelog. Report
-  discrepancies rather than silently rewriting sources.
+  `MASTER_IMPLEMENTATION_PROMPT.md` (process) are frozen and read-only except
+  for explicit maintainer-authorized errata (Revision 1.4 E1–E3; Revision 1.5
+  E4–E6). ADRs hold decisions; `src/`/`test/` hold implementation truth;
+  `docs/agent/` holds current state, tasks, handoff, validation and changelog.
+  Report discrepancies rather than silently rewriting sources.
 - **SSOT-03 — No scope expansion.** The SSOT addition is documentation and
   workflow only; it introduces no product features, dependencies, refactors,
   or architecture changes outside M3.
@@ -63,18 +64,21 @@ See `docs/UNRESOLVED.md` for full text:
 - `M3-01` OpenCode recorder gaps: no `file.edited`; `session.created` assumed;
   2.6.6-only `observed` capabilities for edit/completion.
 - `M3-02` closed in M4: `doctor --live` / `--print-anchor` implemented.
-- `M3-03` manual real-OpenCode M3 acceptance pending (separate from M4).
-- `M4-01` proposed §7.2 erratum: `cat-file blob <oid>` whitelist (implemented
-  and tested with pre-spawn 40/64 lowercase-hex oid validation, option/filter/
-  textconv/tree/commit/tag refusal; frozen spec not edited; consolidated as E5
-  in `docs/SPEC_ERRATA.md`).
+- `M3-03` closed: real OpenCode v2.7.0 manual acceptance observed edit
+  feedback and bounded completion re-prompt (scripted local provider;
+  `docs/M3-manual-acceptance.md`).
+- `M4-01` closed: §7.2 `cat-file blob <oid>` whitelist erratum E5 applied in
+  Revision 1.5; implementation/tests already validated pre-spawn 40/64
+  lowercase-hex oid and refused options/filters/textconv/tree/commit/tag.
 - `M4-02` closed: additive schema fields documented/implemented.
 - `M4-03` closed/observed: real canary verified OpenCode v2.7.0.
-- `M4-04` v2.7.0 pre-tool verified; edit/completion observations remain
-  v2.6.6-only until M3 manual acceptance is repeated on v2.7.0; proposed
-  OpenCode-first wording updates are E6 in `docs/SPEC_ERRATA.md`.
-- `M1-10` proposed §7.4 `stagedMatchesWorktree` path-list carrier remains open
-  (E4 in `docs/SPEC_ERRATA.md`); M1-05/M1-06/M1-08 are applied errata (E1–E3).
+- `M4-04` open for capability confidence: pre-tool verified and M3 manual
+  acceptance recorded on v2.7.0; committed fixtures/code capability table
+  remain conservatively v2.6.6-only. E6 wording applied in Revision 1.5.
+- `M1-10` spec erratum E4 (`stagedMatchesWorktree` path-list carrier) applied
+  in Revision 1.5; implementation follow-up remains because code still emits
+  `true | 'differs'` without paths. M1-05/M1-06/M1-08 are applied errata
+  (E1–E3, Revision 1.4).
 
 ## Adding a Decision
 

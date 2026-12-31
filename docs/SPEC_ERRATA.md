@@ -1,12 +1,13 @@
-# Proposed spec errata (consolidated)
+# Spec errata (consolidated)
 
-`PROJECT_SPEC.md` is frozen and is **not edited by agents**. This file collects
-every proposed erratum from `docs/UNRESOLVED.md` with the exact section, the
-exact current text in `PROJECT_SPEC.md`, and the exact replacement text for the
-maintainer to apply.
+`PROJECT_SPEC.md` is frozen and is edited only with explicit maintainer
+authorization. This file collects every erratum from `docs/UNRESOLVED.md` with
+the exact section, the exact pre-application text in `PROJECT_SPEC.md`, and the
+exact replacement text applied by the maintainer.
 
-Revision 1.4 already applied the M1-05, M1-06 and M1-08 changes; their entries
-below are kept for a complete audit trail and marked **applied**.
+Revision 1.4 applied the M1-05, M1-06 and M1-08 changes (E1–E3). Revision 1.5
+applied the M1-10, M4-01 and M4-04/M3-01 changes (E4–E6). Entries are kept for a
+complete audit trail and marked **applied**.
 
 ## E1 — M1-05: §7.2 `core.hooksPath=/dev/null`
 
@@ -103,7 +104,7 @@ $XDG_STATE_HOME/agentkit/            (default ~/.local/state/agentkit; macOS: ~/
 
 - **UNRESOLVED id:** `M1-10`
 - **Section:** `§7.4 Metadata`
-- **Status:** Open proposed erratum; Revision 1.4 header says M1-10 remains a documented under-specification with no spec edit. Implementation currently uses `true | 'differs'` only.
+- **Status:** **Applied** in `PROJECT_SPEC.md` Revision 1.5 (`docs: spec errata rev 1.5`). Implementation follow-up remains: `src/schema/snapshots.ts`, `src/store/snapshot.ts` and tests still use `true | 'differs'` without a path list (tracked in `docs/UNRESOLVED.md` M1-10).
 - **Exact current text** (Revision 1.4, line 476):
 
 ```md
@@ -122,7 +123,7 @@ The existing prose at line 485 ("otherwise `'differs'` (unstaged edits **or** fi
 
 - **UNRESOLVED id:** `M4-01`
 - **Section:** `§7.2 Hardened Git helper (single entry point)`
-- **Status:** Open proposed erratum (implemented and tested on `m4-guard`; `PROJECT_SPEC.md` not edited).
+- **Status:** **Applied** in `PROJECT_SPEC.md` Revision 1.5 (`docs: spec errata rev 1.5`); implementation and tests already matched (`m4-guard`).
 - **Exact current text** (Revision 1.5, line 447):
 
 ```md
@@ -139,7 +140,7 @@ The existing prose at line 485 ("otherwise `'differs'` (unstaged edits **or** fi
 
 - **UNRESOLVED id:** `M4-04` (with `M3-01`; clarifies Revision 1.5 after the M4 real canary)
 - **Sections:** `§11.6 V1 agent notes`; `§17 Milestones` M3 and M4 blocks; related `§2 Scope of V1` row.
-- **Status:** Open proposed erratum (Revision 1.5 made OpenCode first but still says v2.7.0 "only if confirmed by M3 acceptance" and pre-tool "arrives in M4"). M4 verified the pre-tool block signal on installed OpenCode v2.7.0; M3 edit/completion observations remain v2.6.6-only (`M3-01` / `M4-04`).
+- **Status:** **Applied** in `PROJECT_SPEC.md` Revision 1.5 (`docs: spec errata rev 1.5`). M4 verified the pre-tool block signal on installed OpenCode v2.7.0; M3 manual acceptance on v2.7.0 is recorded in `docs/M3-manual-acceptance.md`, while committed fixtures/code capability confidence remain conservatively v2.6.6-only (`M3-01` / `M4-04`).
 
 ### E6.1 §11.6 V1 agent notes
 

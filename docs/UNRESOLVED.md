@@ -149,8 +149,8 @@ follow-ups are non-blocking unless stated.
 
 - **Sources:** `PROJECT_SPEC.md` §7.4 type: `stagedMatchesWorktree?: true | 'differs'`; §7.4 prose: "…otherwise `'differs'` (unstaged edits **or** filter/eol normalization) **with the path list**"; §15.2 row 991: "partial staging reported `differs`".
 - **Classification:** Spec internal inconsistency (prose requires a path list; the union type cannot carry one).
-- **Status:** Open. M1 implements the type exactly: `true | 'differs'`, no paths. Tests assert `differs` for an unstaged edit and `true` after staging (§15.2 row 991).
-- **Decision:** Proposed errata (user applies; consolidated as E4 in `docs/SPEC_ERRATA.md`): `stagedMatchesWorktree?: true | { differs: string[] /* ≤ 20 */ }`. Until then no path list is computed or reported; the `differs` signal alone satisfies row 991.
+- **Status:** **Spec erratum applied in Revision 1.5** (`docs: spec errata rev 1.5`); implementation follow-up open. M1 implemented the pre-errata type exactly: `true | 'differs'`, no paths; tests assert `differs` for an unstaged edit and `true` after staging (§15.2 row 991). Current code (`src/schema/snapshots.ts`, `src/store/snapshot.ts`) still emits/accepts `true | 'differs'` and must be updated to `true | { differs: string[] }` (≤ 20 sorted paths) to conform.
+- **Decision:** Spec now specifies `stagedMatchesWorktree?: true | { differs: string[] /* ≤ 20 */ }` (E4 in `docs/SPEC_ERRATA.md`). Follow-up: compute and report the differing path list, update schema/tests, and keep `differs` meaning partial staging or filter/eol normalization. No capability/claim of conformance until that follow-up lands.
 
 
 ## M2-01 — Selection method `full` only in M2
@@ -193,7 +193,7 @@ follow-ups are non-blocking unless stated.
 
 - **Sources:** `PROJECT_SPEC.md` §7.2 (hardened Git helper whitelist); M4 D3.
 - **Classification:** Proposed spec erratum (user applies to the spec).
-- **Status:** Open — implementation and tests use the hardened whitelist entry now; `PROJECT_SPEC.md` is frozen and not edited. Consolidated as E5 in `docs/SPEC_ERRATA.md`.
+- **Status:** **Closed** — spec erratum applied in Revision 1.5 (`docs: spec errata rev 1.5`); implementation and tests already use the hardened whitelist entry (E5 in `docs/SPEC_ERRATA.md`).
 - **Decision:** Add `cat-file blob <oid>` to the helper whitelist solely for reading known blob content (shortcut diff/content inspection without invoking filters, textconv or batch tricks). The helper validates `cat-file` with exactly `blob` and a single object id argument that must be exactly 40 or 64 lowercase hex characters **before spawning**; leading `-`, whitespace/NUL, `--batch`/`--batch-check`/`--filters`/`--textconv`/`-p`/`-t`, extra arguments and non-blob (tree/commit/tag) oids are refused. All hardening remains (`-c core.fsmonitor=false -c core.hooksPath=/dev/null`, stripped `GIT_*`, timeout). Tests prove invalid oids never spawn, tree/commit/tag oids fail, and configured clean-filter/textconv sentinels never run.
 
 ## M4-02 — Additive schema fields required by D5/D6 (implementation note)
@@ -213,5 +213,5 @@ follow-ups are non-blocking unless stated.
 
 - **Sources:** `PROJECT_SPEC.md` Revision 1.5 §2/§11/§17 (v2.7.0 only if confirmed by acceptance), §11.2, §12.6; M4 real canary (M4-03); M3 manual acceptance (`docs/M3-manual-acceptance.md`).
 - **Classification:** Observed limitation / honest confidence.
-- **Status:** Open (documented; no test skip). The M4 live canary verified the pre-tool block signal on the installed OpenCode `v2.7.0` (marker absent + denial text; doctor `truth=verified; blocking=blocking`). In addition, real OpenCode `v2.7.0` manual acceptance (scripted local OpenAI-compatible mock provider) is now recorded for edit feedback (`tool.execute.after`) and bounded completion re-prompt (`experimental.idle`) in `docs/M3-manual-acceptance.md`; the recorder evidence/fixtures for those hooks remain v2.6.6-only, and the code capability table still marks them `observed` only for v2.6.6. Proposed spec wording changes are consolidated as E6 in `docs/SPEC_ERRATA.md` and remain conservatively applied.
+- **Status:** Open (documented; no test skip). The M4 live canary verified the pre-tool block signal on the installed OpenCode `v2.7.0` (marker absent + denial text; doctor `truth=verified; blocking=blocking`). In addition, real OpenCode `v2.7.0` manual acceptance (scripted local OpenAI-compatible mock provider) is now recorded for edit feedback (`tool.execute.after`) and bounded completion re-prompt (`experimental.idle`) in `docs/M3-manual-acceptance.md`; the recorder evidence/fixtures for those hooks remain v2.6.6-only, and the code capability table still marks them `observed` only for v2.6.6. Spec wording changes E6 are applied in Revision 1.5 (`docs: spec errata rev 1.5`).
 - **Decision:** Keep `opencodeCapabilities` confidence `observed` only for v2.6.6 for edit/completion events unless/until fixtures and the capability matrix are refreshed for v2.7.0, while pre-tool truth is version-checked via BlockStatus (`verified` only for the exact verified version, `stale` after upgrade). The v2.7.0 manual edit/completion observation is recorded as acceptance evidence only; no M3/M4 test assertion claims v2.7.0 observed edit/completion capability from the code table.

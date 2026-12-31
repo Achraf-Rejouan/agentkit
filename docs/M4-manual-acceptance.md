@@ -119,10 +119,11 @@ v2.6.6-only capability confidence remains unchanged (`M3-03` closed,
 - Cat-file hardening: oid must be 40/64 lowercase hex before spawn; options
   and non-blob/tree/commit/tag oids refused; clean-filter/textconv sentinels
   never run (`test/store/git.test.ts`).
-- Proposed spec errata consolidated in `docs/SPEC_ERRATA.md`; spec untouched.
-- Open items: `docs/UNRESOLVED.md` M4-01 (proposed §7.2 erratum, additive
-  whitelist already implemented), M4-04 (v2.7.0 pre-tool canary verified and
-  M3 manual edit/completion acceptance now recorded on v2.7.0, but code
-  capabilities/fixtures remain observed only on 2.6.6; E6). M3-03 closed
-  via `docs/M3-manual-acceptance.md`.
-- No merge, tag, or push to `main` performed by the M4 report.
+- Spec errata E1–E6 applied in `PROJECT_SPEC.md` Revisions 1.4/1.5 and
+  consolidated in `docs/SPEC_ERRATA.md` (E4–E6 in Revision 1.5); M4-01 closed.
+- Open items: `docs/UNRESOLVED.md` M4-04 (v2.7.0 pre-tool canary verified and
+  M3 manual edit/completion acceptance recorded on v2.7.0, but code
+  capabilities/fixtures remain observed only on 2.6.6; E6 applied), M1-10
+  (spec erratum E4 applied; code follow-up to emit path list remains). M3-03
+  closed via `docs/M3-manual-acceptance.md`.
+- No merge, tag, or push to `main` performed by the M4 report itself.

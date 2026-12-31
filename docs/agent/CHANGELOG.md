@@ -39,6 +39,17 @@ in `docs/progress/M*.md`, test matrices, ADRs, and Git history.
 
 ## Unreleased (working tree on `m3-hook`, uncommitted)
 
+### Spec errata Revision 1.5 (E4–E6)
+
+- Applied maintainer-authorized spec errata from `docs/SPEC_ERRATA.md` to
+  `PROJECT_SPEC.md` and aligned `MASTER_IMPLEMENTATION_PROMPT.md`: §7.4
+  `stagedMatchesWorktree?: true | { differs: string[] /* ≤ 20 */ }` (M1-10,
+  implementation follow-up tracked), §7.2 `cat-file blob <oid>` whitelist with
+  strict 40/64 lowercase-hex pre-spawn validation (M4-01, already implemented),
+  and OpenCode-first clarification for v2.6.6/v2.7.0, M4 pre-tool scope and
+  `feedback` completion strength (M4-04/M3-01). Header updated to Revision 1.5
+  amendment + errata.
+
 ### M3 manual acceptance on OpenCode v2.7.0
 
 - Recorded real OpenCode v2.7.0 manual acceptance in isolated `/tmp` scratch

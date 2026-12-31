@@ -10,10 +10,12 @@ Last updated: 2026-12-30
 - **M4 commits on branch:** `504fc21` (Guard v1 implementation), `a1ea238`
   (M4 tests), `45d5342` (M4 docs/manual acceptance/SSOT), `4ea56ef` (final
   M4 hashes), `1afe425` (pre-acceptance hardening code/tests), `1da1d8a`
-  (errata consolidation), plus the M3 manual acceptance docs commit on top.
-- **Working tree:** M3 manual acceptance docs committed; spec errata
-  application (`docs: spec errata rev 1.5`) follows next; branch `m4-guard`
-  pushed to `origin/m4-guard`; nothing merged/tagged/pushed to `main` yet.
+  (errata consolidation), `7c81982` (M3 manual acceptance docs), plus
+  `docs: spec errata rev 1.5` on top.
+- **Working tree:** clean after committing `docs: spec errata rev 1.5`
+  (Revision 1.5 amendment + errata E4–E6); branch `m4-guard` pushed to
+  `origin/m4-guard`; merge/tag/push to `main` pending explicit user-instructed
+  commands.
 
 ## Milestone State
 
@@ -58,8 +60,9 @@ Last updated: 2026-12-30
 - Follow-up hardening: whole-store recursive grep in U4 proves shortcut
   detection never stores file contents or added lines in logs, evidence,
   reports or any state record. `docs/SPEC_ERRATA.md` consolidates all
-  proposed spec errata (M1-05, M1-06, M1-08, M1-10, M4-01, M4-04/M3-01) with
-  exact section/current/replacement text; `PROJECT_SPEC.md` untouched.
+  spec errata E1–E6 with exact section/current/replacement text. Revision 1.4
+  applied E1–E3; Revision 1.5 applied E4–E6 (`PROJECT_SPEC.md` and
+  `MASTER_IMPLEMENTATION_PROMPT.md` amended with explicit user authorization).
 - Additive schema fields per M4-02 (`Strength.configured`,
   `EventSupport.verified`, `AgentEnv.blockStatus`, `Decision.needsApproval`,
   `BlockStatus.commandRan`/`reason`).
@@ -76,22 +79,24 @@ full pipeline p50 145.60 ms.
 
 ## Constraints / Active Deferred Items
 
-- `PROJECT_SPEC.md` and `MASTER_IMPLEMENTATION_PROMPT.md` remain frozen and
-  were never edited.
-- No merge/tag/push to `main`; `m4-guard` is pushed to `origin/m4-guard`
-  pending user merge instruction (final report lists merge commands).
-- Open items: `docs/UNRESOLVED.md` M4-01 (proposed §7.2 erratum, E5 in
-  `docs/SPEC_ERRATA.md`), M4-04 (pre-tool verified and M3 manual
+- `PROJECT_SPEC.md` and `MASTER_IMPLEMENTATION_PROMPT.md` were edited only for
+  the explicitly authorized Revision 1.5 errata (`docs: spec errata rev 1.5`);
+  E4–E6 applied, E1–E3 carried from Revision 1.4.
+- No merge/tag/push to `main` yet; `m4-guard` is pushed to `origin/m4-guard`,
+  with CI check/merge/tag/push (`m4`) instructed as the next step.
+- Open items: `docs/UNRESOLVED.md` M4-04 (pre-tool verified and M3 manual
   edit/completion observed on v2.7.0 with scripted local provider, but code
-  capability table/fixtures remain observed only on v2.6.6, E6), M1-10 (open
-  proposed `stagedMatchesWorktree` path-list erratum, E4), M3-01 (recorder
-  evidence gaps; capability confidence stays v2.6.6-only). M3-03 closed.
+  capability table/fixtures remain observed only on v2.6.6), M1-10
+  (implementation follow-up: spec now requires `true | { differs: string[] }`,
+  code/tests still use `true | 'differs'`), M3-01 (recorder evidence gaps;
+  capability confidence stays v2.6.6-only), M1-09. M3-03, M4-01 and M4-03
+  closed.
 - Tests remain isolated to temp HOME/XDG/state/repos; no new dependencies.
 
 ## Next Action
 
-1. User review of the M4 report, hardening mutations and `m4-guard` commits.
-2. If explicitly requested, merge `m4-guard` into `main` (no merge/tag/push
-   to `main` performed).
-3. Maintainer may apply proposed errata in `docs/SPEC_ERRATA.md`; M3 manual
-   acceptance on v2.7.0 (M3-03) is recorded in `docs/M3-manual-acceptance.md`.
+1. Run `gh run list --branch m4-guard --limit 3` once and confirm Ubuntu CI.
+2. Merge `m4-guard` into `main`, tag `m4`, and push `origin main --tags` as
+   explicitly instructed.
+3. Follow-up (not part of this instruction): implement M1-10 path-list carrier
+   conformance; optionally refresh v2.7.0 capability fixtures for M4-04.

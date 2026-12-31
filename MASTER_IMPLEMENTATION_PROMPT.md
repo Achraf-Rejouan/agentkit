@@ -1,6 +1,6 @@
 # MASTER_IMPLEMENTATION_PROMPT.md
 
-**Aligned with:** `PROJECT_SPEC.md` Revision 1.5 (OpenCode-first M3 amendment).
+**Aligned with:** `PROJECT_SPEC.md` Revision 1.5 (OpenCode-first M3 amendment + errata).
 
 You are an AI coding agent implementing **agentkit** (working title): a local, offline-first engineering layer around AI coding agents that verifies what agents change, enforces a small set of policies, and keeps a tamper-evident local record. You are building it from a frozen specification. **You are not here to redesign it.**
 
@@ -55,7 +55,7 @@ If the repository is empty, proceed with M0 (§4).
 
 1. Hashes use **only** the single `canonicalize()` implementation; numbers are safe integers only (§5.1).
 2. Runtime state lives **outside** the worktree (XDG state, keyed by `repoId`); only `.agentkit/config.yml` is committed (§6.1, §7.1).
-3. Tree identity has **no tool-specific exclusions**; it is computed with filter-free plumbing through the **single hardened Git helper** with a subcommand whitelist. **Never run** `git add`, `status`, `diff`, `diff-files`, `ls-files -m`, `checkout-index` (§7.2). `GIT_INDEX_FILE` never reaches check processes.
+3. Tree identity has **no tool-specific exclusions**; it is computed with filter-free plumbing through the **single hardened Git helper** with a subcommand whitelist (including `cat-file blob <oid>` only with a single 40/64 lowercase hex oid validated before spawning; all other forms refused, §7.2). **Never run** `git add`, `status`, `diff`, `diff-files`, `ls-files -m`, `checkout-index` (§7.2). `GIT_INDEX_FILE` never reaches check processes.
 4. Snapshots use the two-pass consistency algorithm; unstable snapshots are labelled, never silently accepted (§7.3–7.5).
 5. **Locking (spec §6.4).** Every creation and every takeover of the lock path is serialized by the **lock mutex** `M` (`<name>.mutex/`): an ordinary acquisition and a takeover are the same procedure, so an ordinary acquirer can never interleave with the takeover steps S2–S4. `M` is held only for milliseconds, never during a critical section and never while waiting for the lock; it is **never taken over automatically** (a dead, `pid-reused`, foreign or ambiguous mutex owner → `lock-mutex-blocked`; only `log unlock`, TTY-only, clears it). Locks and the mutex are created atomically with their owner record (temp directory + `rename`); never hold two lock *names* at once; **age is never a steal criterion**. Liveness is `live` / `dead` / `pid-reused` / `foreign` / `ambiguous`. A takeover happens **only** for `dead`/`pid-reused` owners of the lock, **only** while holding `M`, **only after revalidating the exact instance (inode + nonce + owner-bytes digest) immediately before the rename**, and **only after verifying that the moved directory is that instance** (otherwise restore if the path is absent, flag `lock-takeover-conflict`, and abort; never enter the critical section). Ownership of `M` is verified before every mutating rename of the lock path. Ownership of the lock is verified after acquisition **before** the critical section, immediately before every append (on failure do not write), after the append (size fence), and at release (verify → rename → verify → delete; release does not take `M`). A **filesystem probe** runs at `init`/`doctor` and on the first acquisition; if it fails, **every acquisition aborts** with `lock-fs-error` and no mutual exclusion is claimed. If ownership cannot be established anywhere, **abort the acquisition; never guess**. **macOS never yields `pid-reused` in V1**: its `ps`-based identity may only confirm `live`, otherwise `ambiguous` (experiment E5). The mutual-exclusion guarantee is **conditional** on spec §6.4.6 (sound liveness, serialization by `M`, local POSIX rename semantics): never document or test it as unconditional, and never claim a compare-and-rename that does not exist. Tail recovery runs only under the lock and only by truncation; a complete-but-invalid last line is **quarantined, not truncated** (§6.4–6.6, 6.9).
 6. Ledger ordering: `fsync` stream → append ledger → `fsync` ledger (§6.7).
@@ -107,8 +107,8 @@ Complete each milestone, including its acceptance tests, before starting the nex
 5. Ledger (per repo) as a stream; checkpoint writing with the mandated `fsync` ordering.
 6. `verifyLedger`, then `verifyStream` exactly as spec §6.8: chain walk with first-anomaly rule, **selective checkpoint verification inside a cached prefix** (single hashing pass; parse only checkpoint lines), suffix walk, `VerifiedPrefix` cache (chain validity only; written even after a checkpoint mismatch, never after a chain anomaly). Include an instrumented parser to prove how many lines were parsed.
 7. `log verify`, `log repair` (idempotent steps in spec §6.9), `log prune` (writes `stream.pruned` first), `log unlock` (TTY required).
-8. Hardened Git helper (whitelist, env scrubbing, `core.fsmonitor=false`, `core.hooksPath=/dev/null`, timeouts).
-9. Snapshot: `worktree-raw` and `index-tree`, two-pass consistency, racy-file handling, coverage/flags, submodule/nested-repo labelling, unmerged handling, `ignoreDigest`.
+8. Hardened Git helper (whitelist including `cat-file blob <oid>` with strict oid validation, env scrubbing, `core.fsmonitor=false`, `core.hooksPath=/dev/null`, timeouts).
+9. Snapshot: `worktree-raw` and `index-tree`, two-pass consistency, racy-file handling, coverage/flags, submodule/nested-repo labelling, unmerged handling, `ignoreDigest`, `stagedMatchesWorktree` path list (`true | { differs: string[] }`, ≤ 20).
 
 **Required tests:** every "Log and integrity" and "Snapshots" test in spec §15.2, including chaos tests with real processes (`kill -9`, concurrent appenders), the **lock tests of spec §15.2**: mechanics, liveness classification (live owners never stolen even with a backdated `createdAt`; macOS never yields `pid-reused`), the **deterministic interleavings T-LOCK-1 … T-LOCK-12 with the mutual-exclusion oracle** (T-LOCK-9 races an ordinary acquisition against every takeover step S2–S4 and must show it blocked on the mutex without touching the lock path; T-LOCK-10 races a release-and-reacquire against S2–S4 under injected misclassification; T-LOCK-11 pins the documented limitation by expecting the oracle to trip once and the overlap to be detected without a fork; T-LOCK-12 proves acquisitions abort when the filesystem probe fails), and the supplementary stress run, the **checkpoint-after-cache tests** and the **warm/cold equivalence property test**, sentinel-script tests proving filters/fsmonitor/hooks never run, and the pinned "known undetected" same-size/same-mtime rewrite test.
 
@@ -133,7 +133,7 @@ Complete each milestone, including its acceptance tests, before starting the nex
 
 ### M3 — Hook path and first adapter (OpenCode)
 
-The first adapter is **OpenCode**, using the V2 plugin API observed on v2.6.6 (v2.7.0 only if confirmed by M3 acceptance). The M3 install scope subscribes to post-tool, idle and session-start only; pre-tool enforcement arrives in M4. For OpenCode, "blocked" at completion means a bounded re-prompt (completion-strength feedback); the Git pre-commit gate is the hard backstop. Claude Code moves to a later adapter.
+The first adapter is **OpenCode**, using the V2 plugin API observed on v2.6.6 and v2.7.0 (M3 edit/completion observations are v2.6.6-only; the M4 live canary verified pre-tool blocking on v2.7.0). The M3 install scope subscribes to post-tool, idle and session-start only; the M4 install scope adds pre-tool enforcement. For OpenCode, completion strength is `feedback` (bounded re-prompt, not a hard block); the Git pre-commit gate is the hard backstop. Claude Code moves to a later adapter.
 
 **First tasks:**
 
@@ -150,11 +150,11 @@ The first adapter is **OpenCode**, using the V2 plugin API observed on v2.6.6 (v
 
 ### M4 — Guard v1
 
-**First tasks:** rule engine with bounded matchers; protected-path, dangerous-command and sensitive-read rules; tamper detection via `agent-config` trust subjects; shortcut detection from diffs; degraded provenance labels in reports and `doctor`; TTY-only trust approval flow; `doctor --live` canary harness (explicit consent) updating `BlockStatus`; `policy test`.
+**First tasks:** rule engine with bounded matchers; protected-path, dangerous-command and sensitive-read rules; tamper detection via `agent-config` trust subjects; shortcut detection from diffs; pre-tool enforcement installed in the OpenCode plugin (`tool.execute.before`; deny throws a short `Error`; launch failure fails closed for the gate class); degraded provenance labels in reports and `doctor`; TTY-only trust approval flow; `doctor --live` canary harness (explicit consent) updating `BlockStatus`; `policy test`.
 
 **Required tests:** the "Trust and guard" group and the remaining labels/failure tests in spec §15.2. Acceptance is **U4, U5 and U6**, and the tests must cover: protected paths; dangerous commands; sensitive reads; trust approval (TTY-only, changed digest → `untrusted`, tampered trust store detected); tamper detection of agent and hook configuration; shortcut detection; degraded provenance labels (the four distinct labels in reports and `doctor`); and `doctor` configured-vs-verified truth states.
 
-**Done when:** rule corpora and the failure-table tests pass; a 1 MB adversarial command is denied within a bounded time; live canary verifies the configured block signal on the installed agent version (or records why it could not).
+**Done when:** rule corpora and the failure-table tests pass; a 1 MB adversarial command is denied within a bounded time; live canary verifies the configured block signal on the installed agent version (observed on OpenCode v2.7.0; pre-tool strength is `configured` until verified, then `blocking`, and becomes `stale` on agent version change) or records why it could not.
 
 ### M5 — Second agent and compatibility matrix
 
@@ -195,6 +195,9 @@ If any command fails, show the failure honestly and fix it or escalate; never hi
 - Do not invoke `git add`, `status`, `diff`, `diff-files`, `checkout-index` or any filter-triggering Git command from agentkit code, and do not bypass the Git helper. Every Git invocation MUST pass `-c core.hooksPath=/dev/null` as well as `-c core.fsmonitor=false`: `git update-index` runs `post-index-change` hooks unless `core.hooksPath` is redirected (spec §7.2, Revision 1.4 erratum).
 - Do not write store failure flags anywhere but `<stateRoot>/store-failures.jsonl` (mode 0600, one `{at, kind, name[, detail]}` JSON object per line, best-effort); entries MUST never contain hostnames, PIDs or filesystem paths, and `name` MUST be a bare stream basename (spec §6.1, Revision 1.4 erratum; pinned by T-LOCK-2).
 - Do not let `coverage.moved` (spec §7.4, Revision 1.4 erratum: optional `moved?: string[]`, omitted when empty) influence `identity.oid`: it is a coverage label over tracked gitlink paths whose hardened `rev-parse HEAD` differs from the index oid or is unresolvable.
+- Do not emit or accept any `stagedMatchesWorktree` shape other than `true | { differs: string[] }` (≤ 20 paths) (spec §7.4, Revision 1.5 erratum).
+- Do not expose any Git subcommand beyond the §7.2 whitelist; `cat-file` admits only `blob` with one 40/64 lowercase hex oid validated before spawning, refusing flags such as `--batch`, `--batch-check`, `--filters`, `--textconv`, `-p`, `-t` and tree/commit/tag objects (spec §7.2, Revision 1.5 erratum).
+- Do not claim OpenCode v2.7.0 for M3 edit/completion fixtures; only the M4 pre-tool block signal is verified on v2.7.0 by live canary, and pre-tool strength moves `configured` → `blocking` → `stale` on agent version change (spec §2/§11.6/§17, Revision 1.5 erratum).
 - Do not store raw payloads, secrets, absolute paths, env values or file contents in logs/evidence by default.
 - Do not use hash chaining shortcuts (e.g. verifying only recent records) for gates.
 - Do not repair or delete a quarantined log file.
