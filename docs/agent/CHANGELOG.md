@@ -37,6 +37,12 @@ in `docs/progress/M*.md`, test matrices, ADRs, and Git history.
   untouched. Follow-up mutations H1–H7 7/7 caught; combined 19/19;
   76 files / 580 tests passed.
 
+## Released / merged
+
+- **M4 Guard v1 (tag `m4` @ `51e7d64` on `main`)** — merged fast-forward from
+  `m4-guard` and pushed with spec errata Revision 1.5 and M3 manual acceptance
+  docs.
+
 ## Unreleased (working tree on `m3-hook`, uncommitted)
 
 ### Spec errata Revision 1.5 (E4–E6)

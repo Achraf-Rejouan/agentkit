@@ -1,16 +1,16 @@
 # Session Handoff
 
 - **Date / agent:** 2026-12-30/31 / OpenCode (M4 Guard v1, M3 manual acceptance, spec errata rev 1.5)
-- **Branch / HEAD:** `m4-guard`; M4 implementation `504fc21`, tests `a1ea238`,
-  docs `45d5342`/`4ea56ef`, hardening code/tests `1afe425`, errata consolidation
-  `1da1d8a`, M3 manual acceptance docs `7c81982`, plus spec errata commit
-  `docs: spec errata rev 1.5` on top. Run `git log --oneline -8` for exact HEAD.
-  Branch pushed to `origin/m4-guard`.
+- **Branch / HEAD:** `main` @ `51e7d64` (tag `m4`), fast-forwarded from
+  `m4-guard` and pushed to `origin/main`; tags `m0`–`m4` and `spec-v1.3`.
+  M4 implementation `504fc21`, tests `a1ea238`, docs `45d5342`/`4ea56ef`,
+  hardening code/tests `1afe425`, errata consolidation `1da1d8a`, M3 manual
+  acceptance docs `7c81982`, spec errata `51e7d64` (`docs: spec errata rev 1.5`).
 - **Worktree:** repo root `/home/achraf_rejouan/Downloads/Projects/agentkit`
-- **Working tree state:** clean after committing spec errata Revision 1.5
-  (E4–E6 applied); no merge/tag/push to `main` yet.
-- **Assigned task ID / status:** `M3-MANUAL` and `M4-ERRATUM` done; `M4-MERGE`
-  explicitly authorized by the user for the next steps.
+- **Working tree state:** clean; `main` pushed with tags. `gh run list
+  --branch m4-guard --limit 3` showed the latest `m4-guard` CI run (`1da1d8a`)
+  completed `success`; merge was `--ff-only`.
+- **Assigned task ID / status:** `M3-MANUAL`, `M4-ERRATUM`, `M4-MERGE` done.
 
 ## Completed This Session
 
@@ -67,11 +67,9 @@ acceptance on real OpenCode 2.7.0 recorded. No real agent configs/repos touched.
 
 ## Next Action
 
-Continue the user-authorized follow-up in order:
-1. Run `gh run list --branch m4-guard --limit 3` once to check Ubuntu CI.
-2. `git switch main && git merge --ff-only m4-guard && git tag m4 && git push origin main --tags`
-   (use `--no-ff` only if `main` moved).
-3. Update final post-merge branch/tag state and report results.
+- No pending instructed work. Follow-ups: implement M1-10 `stagedMatchesWorktree`
+  path-list carrier conformance; optionally refresh v2.7.0 capability fixtures
+  for M4-04; monitor CI on `main` at `51e7d64`.
 
 ## Blockers / Open Questions / Risks
 

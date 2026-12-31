@@ -4,18 +4,17 @@ Last updated: 2026-12-30
 
 ## Repository / Branch
 
-- **Branch:** `m4-guard`
-- **Base:** `main` @ `10fe3f4` (tag `m3`); tags: `m0`, `m1`, `m2`, `m3`,
-  `spec-v1.3`
-- **M4 commits on branch:** `504fc21` (Guard v1 implementation), `a1ea238`
-  (M4 tests), `45d5342` (M4 docs/manual acceptance/SSOT), `4ea56ef` (final
-  M4 hashes), `1afe425` (pre-acceptance hardening code/tests), `1da1d8a`
-  (errata consolidation), `7c81982` (M3 manual acceptance docs), plus
-  `docs: spec errata rev 1.5` on top.
-- **Working tree:** clean after committing `docs: spec errata rev 1.5`
-  (Revision 1.5 amendment + errata E4–E6); branch `m4-guard` pushed to
-  `origin/m4-guard`; merge/tag/push to `main` pending explicit user-instructed
-  commands.
+- **Branch:** `main` @ `51e7d64` (tag `m4`), fast-forwarded from `m4-guard`
+  and pushed; tags: `m0`, `m1`, `m2`, `m3`, `m4`, `spec-v1.3`.
+- **Base:** `main` previously @ `10fe3f4` (tag `m3`)
+- **M4 commits merged into `main`:** `504fc21` (Guard v1 implementation),
+  `a1ea238` (M4 tests), `45d5342` (M4 docs/manual acceptance/SSOT), `4ea56ef`
+  (final M4 hashes), `1afe425` (pre-acceptance hardening code/tests), `1da1d8a`
+  (errata consolidation), `7c81982` (M3 manual acceptance docs), `51e7d64`
+  (`docs: spec errata rev 1.5`, tag `m4`).
+- **Working tree:** clean; `gh run list --branch m4-guard --limit 3` showed the
+  latest `m4-guard` CI run (`1da1d8a`) completed `success`; merge was
+  fast-forward (`--ff-only`), tag `m4` pushed, `main` pushed to `origin/main`.
 
 ## Milestone State
 
@@ -25,7 +24,7 @@ Last updated: 2026-12-30
 | M1 Store | Complete (tag `m1`) | `docs/progress/M1.md`, `docs/adr/0002` |
 | M2 Verification engine | Complete (tag `m2`) | `docs/progress/M2.md`, `docs/adr/0004` |
 | M3 Hook path + OpenCode adapter | Complete (tag `m3` @ `10fe3f4`); manual acceptance observed on real OpenCode `v2.7.0` (scripted local mock provider) | `docs/progress/M3.md`, ADR-0005; matrix all `done`; `docs/M3-manual-acceptance.md` |
-| M4 Guard v1 | Implementation, tests, hardening and docs complete on `m4-guard`; final M4 report ready; not merged/tagged | `docs/progress/M4.md`, `docs/adr/0006-m4-guard.md`, `docs/progress/M4-test-matrix.md`, `docs/M4-manual-acceptance.md`, `docs/SPEC_ERRATA.md` |
+| M4 Guard v1 | Complete, merged to `main` and tagged `m4` (`51e7d64`) | `docs/progress/M4.md`, `docs/adr/0006-m4-guard.md`, `docs/progress/M4-test-matrix.md`, `docs/M4-manual-acceptance.md`, `docs/SPEC_ERRATA.md` |
 
 ## M4 Implementation Summary
 
@@ -82,8 +81,8 @@ full pipeline p50 145.60 ms.
 - `PROJECT_SPEC.md` and `MASTER_IMPLEMENTATION_PROMPT.md` were edited only for
   the explicitly authorized Revision 1.5 errata (`docs: spec errata rev 1.5`);
   E4–E6 applied, E1–E3 carried from Revision 1.4.
-- No merge/tag/push to `main` yet; `m4-guard` is pushed to `origin/m4-guard`,
-  with CI check/merge/tag/push (`m4`) instructed as the next step.
+- `m4-guard` merged to `main` (fast-forward to `51e7d64`), tag `m4` created and
+  pushed; `main` and tags pushed to `origin`.
 - Open items: `docs/UNRESOLVED.md` M4-04 (pre-tool verified and M3 manual
   edit/completion observed on v2.7.0 with scripted local provider, but code
   capability table/fixtures remain observed only on v2.6.6), M1-10
@@ -95,8 +94,6 @@ full pipeline p50 145.60 ms.
 
 ## Next Action
 
-1. Run `gh run list --branch m4-guard --limit 3` once and confirm Ubuntu CI.
-2. Merge `m4-guard` into `main`, tag `m4`, and push `origin main --tags` as
-   explicitly instructed.
-3. Follow-up (not part of this instruction): implement M1-10 path-list carrier
-   conformance; optionally refresh v2.7.0 capability fixtures for M4-04.
+- Follow-up (not part of this instruction): implement M1-10 path-list carrier
+  conformance; optionally refresh v2.7.0 capability fixtures for M4-04;
+  monitor CI on `main` at `51e7d64`.

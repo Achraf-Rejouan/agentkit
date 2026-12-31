@@ -23,7 +23,7 @@ unmerged per instructions.
 
 | Task ID | Status | Owner | Scope | Notes / acceptance |
 |---|---|---|---|---|
-| `M4-MERGE` | in-progress (user authorized) | current session | merge `m4-guard` into `main`, tag `m4`, push `main --tags` | Ubuntu CI check then ff-only merge/tag/push as explicitly instructed |
+| `M4-MERGE` | done | current session | merge `m4-guard` into `main`, tag `m4`, push `main --tags` | CI `1da1d8a` success; ff-only merge `main` @ `51e7d64`, tag `m4` pushed, `origin/main` pushed |
 | `M4-ERRATUM` | done | current session | apply spec errata in `docs/SPEC_ERRATA.md` | User explicitly authorized editing the two frozen spec files; E1–E3 Revision 1.4, E4–E6 applied in Revision 1.5 (`docs: spec errata rev 1.5`); M1-10 code follow-up remains |
 | `M1-10-CONFORM` | todo | unassigned | implement `stagedMatchesWorktree: true | { differs: string[] }` (≤ 20) in schema/snapshot/tests | Spec erratum E4 applied in Revision 1.5; code currently emits/accepts `true | 'differs'` without paths |
 | `M3-MANUAL` | done | 2026-12-30 docs session | real OpenCode with generated plugin | Observed on OpenCode `v2.7.0` with scripted local mock provider: U1 edit feedback + U2 bounded completion re-prompt; `docs/M3-manual-acceptance.md`; M3-03 closed; capability table still v2.6.6-only (`M4-04`) |
