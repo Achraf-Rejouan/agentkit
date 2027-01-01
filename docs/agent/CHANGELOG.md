@@ -24,8 +24,12 @@ in `docs/progress/M*.md`, test matrices, ADRs, and Git history.
   DECISIONS (Revision 1.6), retired `.agentkit` SSOT title in
   `docs/agent/README.md`, reconciled stale M4 open-item notes, updated
   `ARCHITECTURE.md` to 0.1.0/M6-lite.
-- ADR-0008 records release decisions. Six Linux gates green; `m6-release`
-  pushed, no merge/tag/push to `main` or npm publish.
+- README restyled (`6aaa29a`) with `docs/banner.svg`/`docs/line.svg` artwork,
+  badges, "What runs, and when" table, friendlier quickstart with sample
+  manifest and temp-HOME note; artwork added to package allowlist; quickstart
+  verified literally in temp repo/HOME/XDG/prefix.
+- ADR-0008 records release decisions. Six Linux gates green (80 files / 608
+  tests); `m6-release` pushed, no merge/tag/push to `main` or npm publish.
 
 ## Unreleased (branch `m4-fixes` from `main` @ `2c2f62c`, commits `0576e1c`..`c603a66` + final docs commit)
 

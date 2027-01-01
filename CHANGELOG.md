@@ -33,6 +33,9 @@ supported. Node.js 26.x is required.
   `trust agent-config approve|revoke|list`), diff shortcut warnings without
   storing file contents, `policy test`, OpenCode `tool.execute.before`
   pre-tool gate, and consented live canary `doctor --live [--yes]`.
+- **README quickstart**: friendlier release README with banner/badges,
+  what-runs-when table and a sample-manifest quickstart; banner/line SVG
+  assets ship with the package.
 - **Release packaging**: `agentkit --version` reports `0.1.0`, MIT `LICENSE`,
   `package.json` `files` allowlist and `prepack` build, root
   `CHANGELOG.md`, `SECURITY.md`, `README.md`, `docs/threat-model.md`,

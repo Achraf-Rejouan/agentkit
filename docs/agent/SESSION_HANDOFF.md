@@ -4,7 +4,8 @@
 - **Branch / HEAD:** `m6-release` from `main` @ `ebdf479` (tag `m4.1`);
   commits `a1c648e` (claim M6 + progress plan), `0287b92` (release
   implementation, docs, tests, ADR-0008), plus final SSOT/validation/progress
-  docs commit; pushed to `origin/m6-release` (no merge/tag to `main`).
+  docs commit, `6aaa29a` (README restyle/assets/quickstart), plus follow-up
+  SSOT docs commit; pushed to `origin/m6-release` (no merge/tag to `main`).
 - **Worktree:** repo root `/home/achraf_rejouan/Downloads/Projects/agentkit`
 - **Working tree state:** clean on `m6-release` after final docs commit.
 - **Assigned task ID / status:** `M6` done (release candidate ready for
@@ -78,6 +79,7 @@ No merge/tag/push to `main` or npm publish was performed here.
 - Release: `package.json`, `src/version.ts`, `src/cli.ts`, `README.md`,
   `LICENSE`, `CHANGELOG.md`, `SECURITY.md`, `docs/threat-model.md`,
   `docs/limitations.md`, `docs/compat-matrix.md`, `docs/name-availability.md`,
+  `docs/banner.svg`, `docs/line.svg`,
   `scripts/generate-compat-matrix.mjs`.
 - Tests: `test/cli/version.test.ts`, `test/release/packaging.test.ts`,
   `test/release/compat-matrix.test.ts`.

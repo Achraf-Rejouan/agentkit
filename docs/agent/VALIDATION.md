@@ -289,3 +289,30 @@ HOME/XDG directories; never touch real agent configs or real repositories.
   M4-manual acceptance stale notes, ARCHITECTURE scope, no active per-repo
   trust references). Release docs/ADR-0008/tests committed in `0287b92`;
   branch `m6-release` pushed; no merge/tag/push to `main`.
+
+## 2027-01-01 — README restyle + pre-tag checks (`m6-release` @ `6aaa29a`)
+
+- **Commands rerun** (all exit 0): `pnpm install --frozen-lockfile`,
+  `pnpm typecheck`, `pnpm lint`, `pnpm depcheck` (87 modules / 424 deps),
+  `pnpm test` (**80 files / 608 tests passed**), `pnpm build`.
+- **Pack dry-run** after README restyle: `agentkit-0.1.0.tgz`, 395907 bytes
+  packed / 2045885 unpacked; 87 files, non-`dist/` entries only
+  `package.json`, `LICENSE`, `README.md`, `CHANGELOG.md`, `SECURITY.md`,
+  `docs/{threat-model,limitations,compat-matrix}.md`, `docs/banner.svg`,
+  `docs/line.svg`; no fixtures/raw-local/state/progress/`.opencode` leaks.
+- **README quickstart followed literally** in isolated temp repo/HOME/XDG/
+  state/prefix after `npm pack` + `npm install -g --prefix "$HOME/pfx"
+  agentkit-0.1.0.tgz`: `agentkit --version` = `0.1.0`; sample `package.json`
+  caused `init --apply` to write `.agentkit/config.yml`, install pre-commit,
+  init store; `init --agent opencode --scope project --apply` installed
+  `.opencode/plugins/agentkit.js`; TTY `trust approve` and
+  `trust agent-config approve` recorded trust; `doctor` printed trusted
+  check-set/config digests, user-level trust location, `configured-only`
+  pre-tool status with `flags: agent-not-found`; `doctor --live` printed the
+  consent plan and `consent required` (no `opencode` binary on PATH, so
+  `--live --yes` was not run). No real HOME/config/repo touched.
+- **Pre-tag checks:** `git diff main --stat -- PROJECT_SPEC.md
+  MASTER_IMPLEMENTATION_PROMPT.md` empty; personal-email grep
+  `gmail|@hotmail|@outlook` found nothing; LICENSE copyright and package
+  `author` are `Achraf-Rejouan`; SECURITY uses GitHub private vulnerability
+  reporting, no email.

@@ -6,7 +6,8 @@ Last updated: 2027-01-01
 
 - **Branch:** `m6-release` from `main` @ `ebdf479` (tag `m4.1`); commits
   `a1c648e` (claim M6 + plan), `0287b92` (M6-lite release implementation,
-  docs, tests, ADR-0008), plus final SSOT/validation/progress docs commit.
+  docs, tests, ADR-0008), `6aaa29a` (README restyle/assets/quickstart), plus
+  final SSOT/validation/progress docs commit.
   Pushed to `origin/m6-release` only; **no merge/tag/push to `main`**.
 - **Main:** `main` @ `ebdf479` (tag `m4.1`), pushed. Earlier tags: `m0`,
   `m1`, `m2`, `m3`, `m4`.
@@ -31,13 +32,17 @@ Last updated: 2027-01-01
   `Achraf-Rejouan`, repository/homepage/bugs, removed `private`, `bin.agentkit`
   = `dist/cli.js`, `prepack` = `npm run build`, strict `files` allowlist
   (`dist/`, `README.md`, `LICENSE`, `CHANGELOG.md`, `SECURITY.md`,
-  `docs/threat-model.md`, `docs/limitations.md`, `docs/compat-matrix.md`).
+  `docs/threat-model.md`, `docs/limitations.md`, `docs/compat-matrix.md`,
+  `docs/banner.svg`, `docs/line.svg`).
 - `src/version.ts` exports `VERSION = '0.1.0'`; `agentkit --version` prints it
   (test compares against `package.json`).
-- Release docs: rewritten `README.md` (what it is/is not, tarball install,
+- Release docs: rewritten `README.md` restyled with centered banner/badges,
+  feature table, what-runs-when table and friendlier quickstart (sample
+  manifest + temp HOME note), covering what it is/is not, tarball install,
   5-minute OpenCode quickstart, verification/Stop-gate bounded re-prompt, trust
   user-level + pre-m4.1 approvals repeated, uninstall, honest limitations,
-  `lock-mutex-blocked`/TTY-only `log unlock`, troubleshooting); MIT `LICENSE`;
+  `lock-mutex-blocked`/TTY-only `log unlock`, troubleshooting; quickstart
+  verified literally in temp repo/HOME/XDG/prefix; MIT `LICENSE`;
   root `CHANGELOG.md`; `SECURITY.md`; `docs/threat-model.md`;
   `docs/limitations.md`; generated `docs/compat-matrix.md` (OpenCode
   `2.6.6`/`2.7.0` observed vs assumed, `2.7.1` all assumed);
@@ -58,8 +63,11 @@ working tree at `0287b92` + final docs: Linux, Node `v26.15.1`, pnpm
 `v12.30.1`: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`,
 `pnpm depcheck` (87 modules / 424 dependencies, no violations), `pnpm test`
 (**80 files / 608 tests passed**), `pnpm build` — all exit 0.
-`npm pack --dry-run --json` in temp HOME: `agentkit-0.1.0.tgz` 392383 bytes
-(2033542 unpacked), no forbidden leaks. No new dependencies.
+`npm pack --dry-run --json` in temp HOME after README restyle:
+`agentkit-0.1.0.tgz` 395907 bytes (2045885 unpacked), includes
+`docs/banner.svg`/`docs/line.svg`, no forbidden leaks. No new dependencies.
+Pre-tag checks: spec diff vs `main` empty; personal-email grep empty;
+quickstart followed in isolated temp repo/HOME/XDG/prefix.
 
 ## Constraints / Active Deferred Items
 
