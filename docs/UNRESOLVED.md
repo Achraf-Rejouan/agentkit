@@ -221,12 +221,12 @@ follow-ups are non-blocking unless stated.
 
 - **Sources:** `PROJECT_SPEC.md` §6.4.2 paragraph after table, §18.1 limitation 12 final bullet, Appendix A lock bullet; `docs/SPEC_ERRATA.md` E7; ADR-0007 T6.
 - **Classification:** Spec prose inconsistency (the §6.4.2 table, §6.4.6 (A1) and `src/store/process.ts` already treat `ESRCH` as `dead` on every platform).
-- **Status:** **Proposed** — not applied to frozen `PROJECT_SPEC.md`; implementation and explicit test already conform (`test/store/liveness.test.ts` E7/T6 runs on Linux via injected readers).
+- **Status:** **Applied** in `PROJECT_SPEC.md` Revision 1.6 (`docs: spec errata rev 1.6`); implementation and explicit test already conform (`test/store/liveness.test.ts` E7/T6 runs on Linux via injected readers).
 - **Decision:** `kill(pid, 0)` returning `ESRCH` means `dead` on every platform including macOS (`P` takeover; `M` fail `lock-mutex-blocked`). The macOS `ps` identity check only confirms `live` (within 5 s) or reports `ambiguous`; it never yields `pid-reused`. A reused-PID or unreadable macOS identity is `ambiguous`, never taken over automatically, and needs `log unlock`. Exact current/replacement text is in `docs/SPEC_ERRATA.md` E7.
 
 ## M4-FIX-E8 — Proposed spec erratum note: §12.3 commit.pre failure direction
 
 - **Sources:** `PROJECT_SPEC.md` §12.3 failure table; `docs/SPEC_ERRATA.md` E8; ADR-0007 T6.
 - **Classification:** Failure-policy clarification note.
-- **Status:** **Proposed** — not applied to frozen `PROJECT_SPEC.md`; implementation and explicit test already conform (`test/pipeline/pipeline.test.ts` E8/T6).
+- **Status:** **Applied** in `PROJECT_SPEC.md` Revision 1.6 (`docs: spec errata rev 1.6`); implementation and explicit test already conform (`test/pipeline/pipeline.test.ts` E8/T6).
 - **Decision:** At `commit.pre`, an `unverified` verify result blocks the commit (the verify CLI exits 20 for `unverified`; the Git pre-commit hook denies), and a verify-module crash/timeout/invalid output contributes `unverified` and denies the commit (`verify-unavailable`). Exact current/replacement text is in `docs/SPEC_ERRATA.md` E8.

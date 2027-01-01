@@ -17,6 +17,7 @@ scope are tracked in `docs/UNRESOLVED.md`.
 | `0005` | M3 OpenCode-first hook path | Accepted; implementation notes Phases A–E appended | Adapter, bootstrap, pipeline, plugin, doctor, bench |
 | `0006` | M4 Guard v1 | Accepted; implementation notes Phases A–D appended | Rules/parser, trust/tamper/shortcuts, pre-tool plugin, live canary, truth, `policy test` |
 | `0007` | M4 audit fixes (T1–T7) | Accepted (complete) | T1 privacy, T2 trust location, T3 bounded glob, T4 snapshot carrier, T5 capabilities confidence, T6 errata E7/E8 + tests, T7 backlog |
+| `0008` | M6-lite release readiness | Accepted (complete) | MIT license, version 0.1.0, packaging allowlist/prepack, release docs, compat matrix, name report (no rename) |
 
 ADR-0005 D1–D10 summarize M3 decisions: OpenCode first; no
 `tool.execute.before` in M3; one self-contained `in-process-plugin` with
@@ -44,7 +45,8 @@ BlockStatus and version staleness; isolated consented live canary;
   service, database, or agent-specific hidden state. Supported collaboration
   agents are OpenCode, Codex, Antigravity, and GitHub Copilot; all follow the
   same read/claim/work/handoff workflow and use separate Git worktrees for
-  parallel coding.
+  parallel coding. The old `.agentkit/` SSOT naming is retired; `.agentkit/`
+  contains only the committed repository configuration `.agentkit/config.yml`.
 - **SSOT-02 — Authority split.** `PROJECT_SPEC.md` (requirements) and
   `MASTER_IMPLEMENTATION_PROMPT.md` (process) are frozen and read-only except
   for explicit maintainer-authorized errata (Revision 1.4 E1–E3; Revision 1.5
@@ -81,8 +83,9 @@ See `docs/UNRESOLVED.md` for full text:
 - `M1-10` closed by T4: E4 applied in Revision 1.5 and implementation/tests
   now emit/accept `true | { differs: string[] }` (≤20 sorted paths).
   `M1-05`/`M1-06`/`M1-08` are applied errata (E1–E3, Revision 1.4).
-- E7/E8 are **proposed** errata in `docs/SPEC_ERRATA.md` (spec frozen; not
-  applied); implementation/tests already follow them. `M1-09` remains open.
+- E7/E8 are **applied** errata in `docs/SPEC_ERRATA.md` and `PROJECT_SPEC.md`
+  Revision 1.6 (`M4-FIX-E7`/`M4-FIX-E8`); implementation/tests conform.
+  `M1-09` remains open (and `M2-01`/`M2-02` remain non-blocking open).
 
 ## Adding a Decision
 

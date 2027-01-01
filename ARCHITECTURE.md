@@ -6,10 +6,12 @@ tamper-evident local record. The design is **tool-agnostic**; agent-specific
 behavior lives behind adapters. There is no server, daemon, or cloud service.
 
 This file describes the stable architecture. Requirements live in
-`PROJECT_SPEC.md` (never edited by agents), proposed errata are consolidated in
+`PROJECT_SPEC.md` (never edited by agents), applied errata are consolidated in
 `docs/SPEC_ERRATA.md`, decisions live in `docs/adr/` (with index in
 `docs/agent/DECISIONS.md`), and current work lives in
-`docs/agent/CURRENT_STATE.md` and `docs/agent/TASKS.md`.
+`docs/agent/CURRENT_STATE.md` and `docs/agent/TASKS.md`. User-facing release
+docs are `README.md`, `docs/threat-model.md`, `docs/limitations.md`,
+`docs/compat-matrix.md`, `SECURITY.md`, `CHANGELOG.md`, and `LICENSE`.
 
 ## Layers and Dependency Boundaries
 
@@ -64,9 +66,9 @@ Key rules enforced by `depcheck` and tests:
 
 ### Hook path (`agentkit hook` / generated plugin)
 
-1. An adapter generates/installs a binding. For OpenCode v2.6.6 the binding
-   is one self-contained ESM plugin (`src/adapters/opencode/plugin.ts`) with
-   absolute Node and bootstrap paths and no environment disable switches.
+1. An adapter generates/installs a binding. For OpenCode `2.6.6`/`2.7.0` the
+   binding is one self-contained ESM plugin (`src/adapters/opencode/plugin.ts`)
+   with absolute Node and bootstrap paths and no environment disable switches.
 2. The plugin spawns `dist/hook-bootstrap.cjs` without a shell. The bootstrap
    strictly classifies `--agent/--event [--class]` (`hook/fallback-core.ts`):
    - unresolved → deny without loading main (no low-risk exception);
@@ -147,13 +149,15 @@ The shared adapter contract is tested in `test/contract/adapter-contract.test.ts
 future agents should satisfy the same contract rather than adding
 agent-specific branches to the pipeline or store.
 
-## Current Scope (M4)
+## Current Scope (0.1.0 / M6-lite)
 
-M4 adds Guard v1 on top of the M3 OpenCode hook path: bounded rules and shell
-parser, protected paths, dangerous commands, sensitive reads, agent-config
-trust/tamper detection, diff shortcut detection, TTY-only agent-config
-approval, `policy test`, pre-tool plugin enforcement, truthful
-configured-vs-verified planning/doctor states and the consented live canary.
-Additional agents and release hardening remain later milestones. The SSOT
-documentation system (`docs/agent/`, `AGENTS.md`, `ARCHITECTURE.md`) is
-file-based Markdown with no daemon and is tool-agnostic.
+The `0.1.0` release candidate ships M0–M4 plus audit fixes T1–T7 and M6-lite
+release readiness: MIT `LICENSE`, `agentkit --version` from `package.json`
+(`src/version.ts`), `package.json` `files` allowlist + `prepack` build, a
+packed-tarball install test, release docs (`README.md`, `CHANGELOG.md`,
+`SECURITY.md`, `docs/threat-model.md`, `docs/limitations.md`,
+`docs/compat-matrix.md`), and a point-in-time name availability report
+(`docs/name-availability.md`, no rename). OpenCode is the only adapter and
+Linux is the only gating platform (see ADR-0008). The SSOT documentation
+system (`docs/agent/`, `AGENTS.md`, `ARCHITECTURE.md`) is file-based Markdown
+with no daemon and is tool-agnostic.

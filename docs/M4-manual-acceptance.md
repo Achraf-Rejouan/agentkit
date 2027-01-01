@@ -11,7 +11,7 @@ real repositories.
 ```sh
 pnpm install --frozen-lockfile
 pnpm typecheck && pnpm lint && pnpm depcheck && pnpm test && pnpm build
-# expected: 76 test files / 580 tests passed; all commands exit 0
+# expected at M4 acceptance time: 76 test files / 580 tests passed; all commands exit 0
 ```
 
 Mutations (required, run in isolated copies and restored): **19/19 caught**
@@ -98,9 +98,10 @@ Observed results:
 
 Scope note: this confirms the M4 pre-tool block signal on v2.7.0. M3 manual
 edit-feedback/completion acceptance on v2.7.0 is now recorded separately in
-`docs/M3-manual-acceptance.md` (using a scripted local mock provider); the
-v2.6.6-only capability confidence remains unchanged (`M3-03` closed,
-`M4-04` open in `docs/UNRESOLVED.md`).
+`docs/M3-manual-acceptance.md` (using a scripted local mock provider). The
+M4 audit-fixes round (T5) then marked those three recorded hooks `observed`
+for OpenCode `2.7.0` alongside `2.6.6`; `M4-04` is closed (see
+`docs/UNRESOLVED.md`, `docs/M3-manual-acceptance.md`).
 
 ## 5. TTF / tamper / trust checks
 
@@ -119,11 +120,10 @@ v2.6.6-only capability confidence remains unchanged (`M3-03` closed,
 - Cat-file hardening: oid must be 40/64 lowercase hex before spawn; options
   and non-blob/tree/commit/tag oids refused; clean-filter/textconv sentinels
   never run (`test/store/git.test.ts`).
-- Spec errata E1–E6 applied in `PROJECT_SPEC.md` Revisions 1.4/1.5 and
-  consolidated in `docs/SPEC_ERRATA.md` (E4–E6 in Revision 1.5); M4-01 closed.
-- Open items: `docs/UNRESOLVED.md` M4-04 (v2.7.0 pre-tool canary verified and
-  M3 manual edit/completion acceptance recorded on v2.7.0, but code
-  capabilities/fixtures remain observed only on 2.6.6; E6 applied), M1-10
-  (spec erratum E4 applied; code follow-up to emit path list remains). M3-03
-  closed via `docs/M3-manual-acceptance.md`.
-- No merge, tag, or push to `main` performed by the M4 report itself.
+- Spec errata E1–E8 applied in `PROJECT_SPEC.md` Revisions 1.4–1.6 and
+  consolidated in `docs/SPEC_ERRATA.md`; M4-01 closed. The M4 audit-fixes
+  round (T1–T7, `m4-fixes`) subsequently closed M4-04 and M1-10 and recorded
+  its own gate/validation evidence in `docs/agent/VALIDATION.md`; M1-09
+  (`partialPaths` membership) remains open in `docs/UNRESOLVED.md`.
+- No merge, tag, or push to `main` performed by the M4 report itself; the
+  audit-fixes branch `m4-fixes` was later merged to `main` and tagged `m4.1`.

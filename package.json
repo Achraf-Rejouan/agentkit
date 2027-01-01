@@ -1,18 +1,39 @@
 {
   "name": "agentkit",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "Local, offline-first verification and policy layer around coding agents",
+  "license": "MIT",
+  "author": "Achraf-Rejouan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Achraf-Rejouan/agentkit.git"
+  },
+  "homepage": "https://github.com/Achraf-Rejouan/agentkit#readme",
+  "bugs": {
+    "url": "https://github.com/Achraf-Rejouan/agentkit/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=26 <27"
   },
   "packageManager": "pnpm@12.30.1",
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "docs/threat-model.md",
+    "docs/limitations.md",
+    "docs/compat-matrix.md"
+  ],
   "scripts": {
     "build": "tsc --project tsconfig.build.json && node scripts/build-hook.mjs",
     "test": "vitest run",
     "lint": "eslint src test",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "depcheck": "depcruise src --config .dependency-cruiser.cjs"
+    "depcheck": "depcruise src --config .dependency-cruiser.cjs",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "commander": "15.1.0",

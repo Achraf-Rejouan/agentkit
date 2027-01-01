@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import os from 'node:os';
 import { Command } from 'commander';
+import { VERSION } from './version.js';
 import { realFsOps } from './store/fsops.js';
 import { runGitText } from './store/git.js';
 import {
@@ -920,7 +921,7 @@ const program = new Command();
 program
   .name('agentkit')
   .description('AgentKit CLI')
-  .version('0.0.0')
+  .version(VERSION)
   .exitOverride();
 
 const log = program.command('log').description('log store operations');

@@ -1,4 +1,4 @@
-# AgentKit SSOT (.agentkit)
+# AgentKit SSOT (docs/agent)
 
 This directory is the repository's tool-agnostic, file-based single source of
 truth for working agents. It is plain Markdown, versioned in Git, and has no
@@ -14,7 +14,7 @@ Antigravity, and GitHub Copilot; all use the same files.
 | `docs/agent/TASKS.md` | Active/completed tasks, current owners, file ownership and blockers | Always third |
 | `ARCHITECTURE.md` (repo root) | Stable architecture, layers, data flow, invariants | Before design/implementation |
 | `docs/agent/DECISIONS.md` | Decision index and pointers to authoritative ADRs | Before choosing/reversing design |
-| `docs/adr/*.md` | Authoritative decision records (ADR-0005 is current M3) | For decisions in scope |
+| `docs/adr/*.md` | Authoritative decision records (latest: ADR-0008) | For decisions in scope |
 | `docs/agent/SESSION_HANDOFF.md` | Last session's stopping point and next action | When resuming or stopping |
 | `docs/agent/VALIDATION.md` | Dated record of commands actually run and their results | Before claiming completion |
 | `docs/agent/CHANGELOG.md` | Human-readable milestone/feature history | When reviewing changes |
