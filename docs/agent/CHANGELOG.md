@@ -3,6 +3,30 @@
 Human-readable history for agents and maintainers. Detailed phase evidence is
 in `docs/progress/M*.md`, test matrices, ADRs, and Git history.
 
+## Unreleased (branch `m6-release` from `main` @ `ebdf479` / tag `m4.1`)
+
+### M6-lite release readiness (0.1.0)
+
+- Release packaging: `package.json` version `0.1.0`, MIT `LICENSE` (copyright
+  `Achraf-Rejouan`), `files` allowlist + `prepack` build, root `CHANGELOG.md`;
+  `src/version.ts` makes `agentkit --version` report `0.1.0`.
+- Release docs: rewritten `README.md` (what agentkit is/is not, tarball
+  install, 5-minute OpenCode quickstart, verification + bounded completion
+  Stop gate, uninstall, honest limitations, `lock-mutex-blocked`/`log unlock`
+  troubleshooting, user-level trust and pre-`m4.1` approvals repeated);
+  `SECURITY.md`; `docs/threat-model.md`; `docs/limitations.md`; generated
+  `docs/compat-matrix.md` from OpenCode capability records (`2.6.6`/`2.7.0`
+  observed vs assumed, unrecorded versions assumed); `docs/name-availability.md`
+  (npm `agentkit` placeholder and GitHub owner names recorded; no rename).
+- Tests: version, packaging/tarball leak + offline temp-prefix install clean
+  doctor, and compat-matrix source-consistency tests (80 files / 608 tests).
+- Docs consistency (no spec edits): E7/E8 Applied status in UNRESOLVED/
+  DECISIONS (Revision 1.6), retired `.agentkit` SSOT title in
+  `docs/agent/README.md`, reconciled stale M4 open-item notes, updated
+  `ARCHITECTURE.md` to 0.1.0/M6-lite.
+- ADR-0008 records release decisions. Six Linux gates green; `m6-release`
+  pushed, no merge/tag/push to `main` or npm publish.
+
 ## Unreleased (branch `m4-fixes` from `main` @ `2c2f62c`, commits `0576e1c`..`c603a66` + final docs commit)
 
 ### M4 audit fixes (T1–T7)

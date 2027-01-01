@@ -1,72 +1,86 @@
 # Session Handoff
 
-- **Date / agent:** 2026-12-31 / OpenCode (M4 audit-fixes round T1–T7)
-- **Branch / HEAD:** `m4-fixes` from `main` @ `2c2f62c`; commits `0576e1c`
-  (claim/T7 backlog), `ae3879a` (T1), `b063971` (T2), `0fc1be1` (state docs),
-  `9e7511c` (T3), `e6c45f9` (T4), `b3c93a4` (T5), `c603a66` (T6), plus final
-  gate/SSOT docs commit; pushed to `origin/m4-fixes` (no merge/tag).
+- **Date / agent:** 2027-01-01 / OpenCode (M6-lite release readiness)
+- **Branch / HEAD:** `m6-release` from `main` @ `ebdf479` (tag `m4.1`);
+  commits `a1c648e` (claim M6 + progress plan), `0287b92` (release
+  implementation, docs, tests, ADR-0008), plus final SSOT/validation/progress
+  docs commit; pushed to `origin/m6-release` (no merge/tag to `main`).
 - **Worktree:** repo root `/home/achraf_rejouan/Downloads/Projects/agentkit`
-- **Working tree state:** clean on `m4-fixes` after final docs commit.
-- **Assigned task ID / status:** `M4-FIXES` done (T1–T7 complete).
+- **Working tree state:** clean on `m6-release` after final docs commit.
+- **Assigned task ID / status:** `M6` done (release candidate ready for
+  maintainer review/merge).
 
 ## Completed This Session
 
-- T1 privacy: strip adapter `ext` at log boundary; sanitize stored excerpt
-  paths (repo-relative, `~`, `<abs>`); whole-store privacy canaries.
-- T2 trust: user-level `layout.trustStreamPath` with own lock and chain
-  verification; no migration; legacy approvals untrusted; doctor location.
-- T3 glob: iterative DP matcher O(path × pattern); config caps ≤256 chars and
-  ≤4 `**` with clear `ConfigError`.
-- T4 staged/worktree: `stagedMatchesWorktree?: true | { differs: string[] }`
-  (sorted, ≤20); commit-tier uses index-tree subject; report warns
-  `staged-worktree: differs (checks ran on the working tree) paths=...`.
-- T5 capabilities: OpenCode `2.7.0` observed only for recorded pre-tool block
-  (live canary), U1 edit feedback, U2 completion feedback-retry; `2.6.6`
-  retained; `session.created` and unrecorded versions assumed; doctor/planner
-  show per-version confidence; `docs/M3-manual-acceptance.md` records matrix.
-- T6 errata: E7 (macOS liveness prose: ESRCH dead every platform; macOS
-  identity only confirms `live`, never `pid-reused`; reused/unreadable
-  `ambiguous` needs `log unlock`) and E8 (§12.3 commit.pre unverified blocks /
-  verify crash denies) added as **Proposed** to `docs/SPEC_ERRATA.md` with
-  exact current/replacement text; explicit darwin-ESRCH and commit.pre
-  verify-crash tests.
-- T7 backlog docs: `M4-FIX-PM-SCRIPTS` (post-V1 package-manager script-body
-  inspection) and `M4-FIX-TRUST-TTY` (won't-fix library-side TTY; same-user).
+- Packaging/release: `package.json` version `0.1.0`, MIT `LICENSE`, `author`
+  `Achraf-Rejouan`, description/repository/homepage/bugs, removed `private`,
+  `files` allowlist, `prepack` build, `bin.agentkit`; `src/version.ts` +
+  `agentkit --version` = `0.1.0`; root `CHANGELOG.md`.
+- Docs: rewrote `README.md` (what it is/is not, tarball install, 5-minute
+  OpenCode quickstart, verification + bounded Stop-gate behavior, uninstall,
+  honest limitations, `lock-mutex-blocked`/`log unlock` troubleshooting,
+  user-level trust + pre-`m4.1` approvals must be repeated); `SECURITY.md`;
+  `docs/threat-model.md`; `docs/limitations.md`; generated
+  `docs/compat-matrix.md` (`scripts/generate-compat-matrix.mjs` from
+  `opencodeCapabilities` for 2.6.6/2.7.0 observed vs assumed + 2.7.1 assumed);
+  `docs/name-availability.md` (npm `agentkit` taken by 0.0.0 placeholder,
+  GitHub owner taken; **no rename**); ADR-0008.
+- Tests: `test/cli/version.test.ts`; `test/release/compat-matrix.test.ts`;
+  `test/release/packaging.test.ts` (tarball manifest leak/decoys, offline
+  temp-prefix install with local dependency tarballs + `--hard-dereference`,
+  then temp repo `--version`/`init`/`doctor` with fake `opencode` 2.7.0
+  expecting `flags: none` and temp user-level trust path).
+- Consistency pass (docs only): E7/E8 Applied (Revision 1.6) in
+  `docs/UNRESOLVED.md`/`DECISIONS.md`; retitled `docs/agent/README.md` (old
+  `.agentkit` SSOT title removed); reconciled stale M4 open-item notes in
+  `docs/M4-manual-acceptance.md`; `ARCHITECTURE.md` scope/errata/OpenCode
+  versions; no active per-repo trust references (historical "ignored/no
+  migration" notes only).
 
 ## Verification Actually Run
 
-- 2026-12-31 six Linux commands (exit 0; details in
+- 2027-01-01 six Linux commands (exit 0; details in
   `docs/agent/VALIDATION.md`): `pnpm install --frozen-lockfile`,
-  `pnpm typecheck`, `pnpm lint`, `pnpm depcheck` (86 modules / 423 deps),
-  `pnpm test` (**77 files / 603 tests passed**), `pnpm build`.
-- Mutations: audit fixes **12 planned / 12 run / 12 caught** (T1-M1..T6-M2,
-  each isolated and restored); historical M4 19/19 remains.
-- Test matrix audit rows T1–T6 all `done`, `MISSING: none`.
+  `pnpm typecheck`, `pnpm lint`, `pnpm depcheck` (87 modules / 424 deps),
+  `pnpm test` (**80 files / 608 tests passed**), `pnpm build`.
+- `npm pack --dry-run --json` in temp HOME: `agentkit-0.1.0.tgz` (392383
+  packed / 2033542 unpacked), only `dist/`, release docs/root files and
+  `package.json`; no fixtures/raw-local/.test-build/.opencode/.agentkit/
+  state/trust/raw/progress/test/src/scripts/node_modules/.git leaks.
+- Packed-tarball install test passed in isolated temp prefix/repo/HOME/XDG/
+  state; no real configs or repositories touched; no new dependencies.
+- No spec edits (`PROJECT_SPEC.md`/`MASTER_IMPLEMENTATION_PROMPT.md` remain at
+  Revision 1.6).
 
 ## Next Action
 
-1. Maintainer review of branch `m4-fixes` (pushed to `origin/m4-fixes`).
-2. When approved, fast-forward `main` and push/tag per final report commands;
-   no merge/tag was performed here.
+Maintainer reviews `origin/m6-release`; then from `main`:
+
+```sh
+git switch main
+git merge --ff-only m6-release
+git tag -a v0.1.0 -m "agentkit 0.1.0"
+git push origin main --tags
+```
+
+No merge/tag/push to `main` or npm publish was performed here.
 
 ## Blockers / Open Questions / Risks
 
-- E7/E8 remain **Proposed** errata; frozen `PROJECT_SPEC.md` untouched.
-- `M1-09` (`partialPaths` membership) remains open; M1-10/M4-04/M3-01 closed.
-- No new dependencies; all tests isolated to temp HOME/XDG/state/repos.
+- npm unscoped `agentkit` is occupied by an unrelated placeholder; publish is
+  out of scope until maintainer chooses a name/scope (`docs/name-availability.md`).
+- `M1-09` (`partialPaths` membership) remains open; `M2-01`/`M2-02` remain
+  non-blocking deferred scope; `M4-FIX-PM-SCRIPTS` is post-V1 backlog.
+- `PROJECT_SPEC.md` and `MASTER_IMPLEMENTATION_PROMPT.md` untouched in M6.
 
 ## Files Touched / Ownership Notes
 
-- Code: `src/adapters/opencode/capabilities.ts`, `src/schema/{adapters,config,snapshots,redact}.ts`,
-  `src/store/{snapshot,log,paths,process,trust}.ts` (trust/store files per T1–T4),
-  `src/modules/{doctor,guard/patterns,verify/report,verify/gate}.ts`,
-  `src/pipeline/{planner,pipeline,report,verify-module}.ts`, `src/cli.ts`.
-- Tests: `test/security/privacy-persistence.test.ts`, `test/schema/{redact,types}.test.ts`,
-  `test/store/{snapshot,liveness}.test.ts`, `test/verify/{trust,runner,report}.test.ts`,
-  `test/modules/guard/{corpus,trust}.test.ts`, `test/config/config.test.ts`,
-  `test/cli/{doctor,verify-cli,trust-agent-config}.test.ts`,
-  `test/integration/pre-commit.test.ts`, `test/adapters/opencode.test.ts`,
-  `test/pipeline/{planner,pipeline}.test.ts`.
-- Docs: `docs/adr/0007-m4-fixes.md`, `docs/progress/{M4-fixes,M4-test-matrix}.md`,
-  `docs/SPEC_ERRATA.md`, `docs/UNRESOLVED.md`, `docs/M3-manual-acceptance.md`,
-  `ARCHITECTURE.md`, `docs/agent/*`.
+- Release: `package.json`, `src/version.ts`, `src/cli.ts`, `README.md`,
+  `LICENSE`, `CHANGELOG.md`, `SECURITY.md`, `docs/threat-model.md`,
+  `docs/limitations.md`, `docs/compat-matrix.md`, `docs/name-availability.md`,
+  `scripts/generate-compat-matrix.mjs`.
+- Tests: `test/cli/version.test.ts`, `test/release/packaging.test.ts`,
+  `test/release/compat-matrix.test.ts`.
+- Docs/SSOT: `ARCHITECTURE.md`, `docs/M4-manual-acceptance.md`,
+  `docs/UNRESOLVED.md`, `docs/adr/0008-m6-release.md`, `docs/progress/M6.md`,
+  `docs/agent/{README,DECISIONS,CURRENT_STATE,TASKS,SESSION_HANDOFF,VALIDATION,CHANGELOG}.md`.

@@ -242,3 +242,50 @@ HOME/XDG directories; never touch real agent configs or real repositories.
   `docs/progress/M4-test-matrix.md` has audit rows T1–T6 all `done` and
   `MISSING: none`. Branch `m4-fixes` pushed to `origin/m4-fixes`; no merge or
   tag performed.
+
+## 2027-01-01 — M6-lite release readiness (`m6-release` @ `0287b92` + final docs commit)
+
+- **Environment:** Linux, Node `v26.15.1`, pnpm `v12.30.1`, npm `v12.2.3`;
+  isolated temp `HOME`/`XDG_STATE_HOME`/`XDG_CONFIG_HOME`/`XDG_DATA_HOME` and
+  `/tmp/opencode` fixture roots; no real agent configs or repositories touched.
+- **Commands run** (observed 2027-01-01, all exit 0):
+  - `pnpm install --frozen-lockfile` — green (`Lockfile is up to date`,
+    supply-chain policies pass; no new dependencies).
+  - `pnpm typecheck` — green (`tsc --project tsconfig.json --noEmit`).
+  - `pnpm lint` — green (`eslint src test`; removed one unused test import
+    after first run).
+  - `pnpm depcheck` — green (`no dependency violations found (87 modules, 424
+    dependencies cruised)`).
+  - `pnpm test` — **80 test files passed, 608 tests passed** (includes lock
+    project; 0 skipped; new `version`, `release/packaging`,
+    `release/compat-matrix` tests green).
+  - `pnpm build` — green (`tsc --project tsconfig.build.json && node
+    scripts/build-hook.mjs`).
+- **Pack dry-run leak check:** `npm pack --dry-run --json` with temp `HOME`:
+  `agentkit-0.1.0.tgz`, 392383 bytes packed / 2033542 unpacked; file list
+  contains only `package.json`, `LICENSE`, `README.md`, `CHANGELOG.md`,
+  `SECURITY.md`, `dist/**`, `docs/{threat-model,limitations,compat-matrix}.md`.
+  No fixtures, `raw-local`, `.test-build`, `.opencode`, `.agentkit`, state/
+  trust/raw, `docs/progress`, tests, source, scripts, node_modules or `.git`.
+- **Tarball install test:** `test/release/packaging.test.ts` packed the
+  tarball then installed it offline into a temp prefix using local tarballs of
+  `commander`/`yaml`/`zod` (`tar --hard-dereference`) and a temp pnpm store;
+  ran `agentkit --version` (`0.1.0`), `init`, `init --agent opencode --scope
+  project --apply`, and `doctor` in a temp Git repo with fake `opencode`
+  `2.7.0`: `flags: none`, ledger verified, filesystem probe ok, trust
+  `state=untrusted reason=first-seen`, trust path under temp
+  `$XDG_STATE_HOME/agentkit/trust/_trust.jsonl`, `agent=opencode
+  version=2.7.0`, `confidence=observed`.
+- **Negative/consistency controls:** manifest test includes decoy leak files
+  under `fixtures/opencode/raw-local`, `.test-build`, `.opencode`, `.agentkit`,
+  `state`, `repos`, `trust`, `raw`; compat test verifies unrecorded `2.7.1`
+  rows are all `assumed` and recorded `2.6.6`/`2.7.0` rows match
+  `opencodeCapabilities` exactly; version test compares CLI output with
+  `package.json`. No mutation suite was applicable/required for M6-lite docs/
+  packaging changes.
+- **Spec/docs consistency:** `PROJECT_SPEC.md`/`MASTER_IMPLEMENTATION_PROMPT.md`
+  untouched (Revision 1.6, E7/E8 already applied); docs-only fixes recorded in
+  `docs/progress/M6.md` (UNRESOLVED/DECISIONS E7/E8 status, SSOT title,
+  M4-manual acceptance stale notes, ARCHITECTURE scope, no active per-repo
+  trust references). Release docs/ADR-0008/tests committed in `0287b92`;
+  branch `m6-release` pushed; no merge/tag/push to `main`.
