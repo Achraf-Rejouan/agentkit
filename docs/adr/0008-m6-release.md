@@ -36,7 +36,8 @@ Remove `private: true`; add MIT `license`, `description`, `author`
 (`Achraf-Rejouan`), repository/homepage/bugs URLs, and a `prepack` script that
 runs the local build so the tarball is self-contained. `files` is a strict
 allowlist: `dist/`, `README.md`, `LICENSE`, `CHANGELOG.md`, `SECURITY.md`,
-`docs/threat-model.md`, `docs/limitations.md`, `docs/compat-matrix.md`. Tests,
+`docs/threat-model.md`, `docs/limitations.md`, `docs/compat-matrix.md`,
+`docs/banner.svg`, `docs/line.svg`. Tests,
 fixtures, `.test-build`, `.opencode`, `.agentkit`, state dirs and
 `docs/progress/` are excluded. `bin.agentkit` remains `dist/cli.js`.
 

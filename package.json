@@ -25,7 +25,9 @@
     "SECURITY.md",
     "docs/threat-model.md",
     "docs/limitations.md",
-    "docs/compat-matrix.md"
+    "docs/compat-matrix.md",
+    "docs/banner.svg",
+    "docs/line.svg"
   ],
   "scripts": {
     "build": "tsc --project tsconfig.build.json && node scripts/build-hook.mjs",

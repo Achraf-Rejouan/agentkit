@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+  <title id="title">agentkit</title>
+  <desc id="desc">Local verification and policy for AI coding agents. Offline-first, tamper-evident, Linux gating, OpenCode 2.6.6 and 2.7.0, MIT licensed.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="55%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#1f2937"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#c8501e"/>
+      <stop offset="50%" stop-color="#e8a33d"/>
+      <stop offset="100%" stop-color="#2370cd"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="320" rx="22" fill="url(#bg)"/>
+  <rect x="24" y="24" width="1152" height="272" rx="16" fill="none" stroke="#334155" stroke-width="1.5"/>
+  <rect x="24" y="296" width="1152" height="4" rx="2" fill="url(#accent)"/>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+    <text x="64" y="92" fill="#e8a33d" font-size="16" letter-spacing="3">LOCAL VERIFICATION + POLICY</text>
+    <text x="61" y="166" fill="#f8fafc" font-size="76" font-weight="700" letter-spacing="-2">agentkit</text>
+    <text x="64" y="208" fill="#cbd5e1" font-size="22">Checks what an agent changed, guards risky actions,</text>
+    <text x="64" y="238" fill="#cbd5e1" font-size="22">and keeps a tamper-evident record — offline.</text>
+    <g font-size="15">
+      <rect x="64" y="262" width="108" height="26" rx="13" fill="#0f766e" opacity="0.35"/>
+      <text x="118" y="280" text-anchor="middle" fill="#99f6e4">offline-first</text>
+      <rect x="184" y="262" width="74" height="26" rx="13" fill="#1d4ed8" opacity="0.35"/>
+      <text x="221" y="280" text-anchor="middle" fill="#bfdbfe">Linux</text>
+      <rect x="270" y="262" width="220" height="26" rx="13" fill="#c2410c" opacity="0.35"/>
+      <text x="380" y="280" text-anchor="middle" fill="#fed7aa">OpenCode 2.6.6 / 2.7.0</text>
+      <rect x="502" y="262" width="70" height="26" rx="13" fill="#7c3aed" opacity="0.35"/>
+      <text x="537" y="280" text-anchor="middle" fill="#ddd6fe">MIT</text>
+    </g>
+  </g>
+
+  <g transform="translate(690 58)" filter="url(#shadow)">
+    <rect width="446" height="204" rx="14" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+    <rect width="446" height="34" rx="14" fill="#1e293b"/>
+    <rect y="20" width="446" height="14" fill="#1e293b"/>
+    <circle cx="22" cy="17" r="5" fill="#ef4444"/>
+    <circle cx="40" cy="17" r="5" fill="#f59e0b"/>
+    <circle cx="58" cy="17" r="5" fill="#22c55e"/>
+    <text x="82" y="22" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">repo — zsh</text>
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">
+      <text x="24" y="66" fill="#64748b">$</text>
+      <text x="44" y="66" fill="#f8fafc">agentkit init --apply</text>
+      <text x="24" y="98" fill="#64748b">$</text>
+      <text x="44" y="98" fill="#f8fafc">agentkit trust approve</text>
+      <text x="24" y="130" fill="#64748b">$</text>
+      <text x="44" y="130" fill="#f8fafc">agentkit doctor</text>
+      <text x="44" y="152" fill="#86efac">trust: check-set state=trusted</text>
+      <text x="24" y="184" fill="#64748b">$</text>
+      <text x="44" y="184" fill="#f8fafc">agentkit verify --tier commit</text>
+    </g>
+  </g>
+</svg>

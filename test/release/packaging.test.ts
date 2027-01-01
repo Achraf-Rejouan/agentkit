@@ -140,6 +140,8 @@ describe('release packaging', () => {
       'docs/threat-model.md',
       'docs/limitations.md',
       'docs/compat-matrix.md',
+      'docs/banner.svg',
+      'docs/line.svg',
     ]) {
       expect(paths, `missing packed file: ${required}`).toContain(required);
     }
